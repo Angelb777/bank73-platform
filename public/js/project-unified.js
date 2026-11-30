@@ -364,10 +364,13 @@
     const value = Number(item?.value || 0);
     const pct = total ? Math.max(0, Math.min(100, Math.round(value / total * 100))) : 0;
     const bars = [Math.max(12, pct - 28), Math.max(20, pct - 9), Math.max(16, pct - 18), Math.max(8, pct)];
+    const valueMarkup = item?.format === 'percent'
+      ? `${value}%`
+      : `${value}<small> / ${total}</small>`;
     return `<button type="button" class="unified-area-card" data-summary-area="${key}" style="--area-color:${color};--area-pct:${pct}%">
       <span class="unified-area-copy"><span>${escapeHtml(title)}</span><small>${escapeHtml(item?.label || '')}</small></span>
       <span class="unified-area-chart" aria-hidden="true"><i class="unified-area-donut"></i><i class="unified-mini-bars">${bars.map(height => `<b style="height:${height}%"></b>`).join('')}</i><em>${pct}%</em></span>
-      <strong>${value}<small> / ${total}</small></strong>
+      <strong>${valueMarkup}</strong>
     </button>`;
   }
 

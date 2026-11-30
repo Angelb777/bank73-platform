@@ -2603,8 +2603,26 @@ function wireBAUploads(){
   const aInput = document.getElementById('baAfterInput');
   const bBtn   = document.getElementById('baBeforeBtn');
   const aBtn   = document.getElementById('baAfterBtn');
-  if (bBtn && bInput) bBtn.onclick = ()=> uploadBA('BEFORE', bInput.files);
-  if (aBtn && aInput) aBtn.onclick = ()=> uploadBA('AFTER',  aInput.files);
+  const bindUpload = (button, input, tag) => {
+    if (!button || !input || button.dataset.uploadBound === '1') return;
+    button.dataset.uploadBound = '1';
+    const defaultLabel = button.textContent;
+    button.onclick = () => input.click();
+    input.onchange = async () => {
+      if (!input.files?.length) return;
+      button.disabled = true;
+      button.textContent = 'Subiendo...';
+      try {
+        await uploadBA(tag, input.files);
+      } finally {
+        input.value = '';
+        button.disabled = false;
+        button.textContent = defaultLabel;
+      }
+    };
+  };
+  bindUpload(bBtn, bInput, 'BEFORE');
+  bindUpload(aBtn, aInput, 'AFTER');
 }
 
 function formatNum(v) {
@@ -4218,6 +4236,7 @@ async function loadSummary() {
     // ===== Exportación (RESUMEN) => POST + incluir gráficas (canvas) =====
     const exl = document.getElementById('exportSummaryXlsx');
     const pdf = document.getElementById('exportSummaryPdf');
+    const ppt = document.getElementById('exportSummaryPptx');
     const reportDateFrom = document.getElementById('summaryReportDateFrom');
     const reportDateTo = document.getElementById('summaryReportDateTo');
     const compareDateFrom = document.getElementById('summaryCompareDateFrom');
@@ -4310,6 +4329,29 @@ async function loadSummary() {
       return off.toDataURL('image/png');
     };
 
+    const exportCompatibleProjectImage = async (media) => {
+      const path = String(media?.path || '');
+      if (!path || !path.startsWith('data:image/webp;base64,')) return media || null;
+      try {
+        const image = await new Promise((resolve, reject) => {
+          const element = new Image();
+          element.onload = () => resolve(element);
+          element.onerror = () => reject(new Error('No se pudo preparar la imagen para exportar'));
+          element.src = path;
+        });
+        const maxSide = 1800;
+        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth || 1, image.naturalHeight || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        return { ...media, path: canvas.toDataURL('image/png'), mimetype: 'image/png' };
+      } catch (error) {
+        console.warn('[Resumen] No se pudo convertir la imagen WebP para exportar:', error);
+        return media;
+      }
+    };
+
     const downloadBlob = async (resp, filename) => {
       const blob = await resp.blob();
       const a = document.createElement('a');
@@ -4349,13 +4391,14 @@ async function loadSummary() {
     };
 
     const exportSummary = async (format) => {
-  const btn = format === 'pdf' ? pdf : exl;
+  const btn = format === 'pdf' ? pdf : format === 'pptx' ? ppt : exl;
   const originalText = btn?.textContent || '';
+  const exportButtons = [pdf, exl, ppt];
 
   if (btn?.dataset.loading === '1') return;
 
   try {
-    [pdf, exl].forEach(b => {
+    exportButtons.forEach(b => {
   if (!b) return;
   b.dataset.loading = '1';
   b.style.pointerEvents = 'none';
@@ -4363,7 +4406,7 @@ async function loadSummary() {
 });
 
 if (btn) {
-  btn.textContent = format === 'pdf' ? 'Generando PDF...' : 'Generando Excel...';
+  btn.textContent = format === 'pdf' ? 'Generando PDF...' : format === 'pptx' ? 'Generando PowerPoint...' : 'Generando Excel...';
 }
       const reportPeriod = selectedReportPeriod();
       const activePeriod = window.__ACTIVE_SUMMARY_PERIOD__ || null;
@@ -4419,6 +4462,12 @@ if (btn) {
       // Limpia nulls
 Object.keys(charts).forEach(k => { if (!charts[k]) delete charts[k]; });
 
+const exportProject = {
+  ...(payload.project || {}),
+  logoImage: await exportCompatibleProjectImage(payload.project?.logoImage),
+  coverImage: await exportCompatibleProjectImage(payload.project?.coverImage),
+};
+
 // Datasets del resumen global o del periodo seleccionado.
 const datasets = {
   permitsByInstitution: payload.permitsByInstitution || [],
@@ -4428,7 +4477,7 @@ const datasets = {
   progressByPhase: payload.progressByPhase || [],
   alerts: payload.alerts || {},
   kpis: payload.kpis || {},
-  project: payload.project || {},
+  project: exportProject,
 
   commercial: payload.commercial || {},
   legal: payload.legal || {},
@@ -4458,10 +4507,10 @@ const resp2 = await fetch(`/api/projects/${id}/summary/export`, {
         throw new Error(`Export falló (HTTP ${resp2.status}) ${txt}`);
       }
 
-      const ext = (format === 'pdf') ? 'pdf' : 'xlsx';
+      const ext = format === 'pdf' ? 'pdf' : format === 'pptx' ? 'pptx' : 'xlsx';
       await downloadBlob(resp2, exportReportFilename(payload, ext, reportPeriod));
       } finally {
-  [pdf, exl].forEach(b => {
+  exportButtons.forEach(b => {
     if (!b) return;
     b.dataset.loading = '0';
     b.style.pointerEvents = '';
@@ -4499,6 +4548,21 @@ const resp2 = await fetch(`/api/projects/${id}/summary/export`, {
           exportSummary('pdf').catch(err => {
             console.error(err);
             alert(err.message || 'Error exportando PDF');
+          });
+        });
+      }
+    }
+
+    // Bind una sola vez (PowerPoint)
+    if (ppt) {
+      ppt.href = '#';
+      if (!ppt.dataset.bound) {
+        ppt.dataset.bound = '1';
+        ppt.addEventListener('click', (e) => {
+          e.preventDefault();
+          exportSummary('pptx').catch(err => {
+            console.error(err);
+            alert(err.message || 'Error exportando PowerPoint');
           });
         });
       }
@@ -7245,6 +7309,34 @@ function destroyChartsByPrefix(prefix) {
   });
 }
 
+function loanLinesChartThemeColors() {
+  const isLightTheme = document.body.classList.contains('light-theme');
+  return {
+    text: isLightTheme ? '#64748b' : '#94a3b8',
+    grid: isLightTheme ? 'rgba(100,116,139,.18)' : 'rgba(148,163,184,.12)',
+  };
+}
+
+function updateLoanLinesChartTheme(chart) {
+  if (!chart?.options) return;
+  const colors = loanLinesChartThemeColors();
+  if (chart.options.plugins?.legend?.labels) chart.options.plugins.legend.labels.color = colors.text;
+  ['x', 'y'].forEach(axis => {
+    if (chart.options.scales?.[axis]?.ticks) chart.options.scales[axis].ticks.color = colors.text;
+    if (chart.options.scales?.[axis]?.grid) chart.options.scales[axis].grid.color = colors.grid;
+  });
+  chart.update('none');
+}
+
+document.addEventListener('app-theme-change', () => {
+  requestAnimationFrame(() => {
+    if (typeof Chart === 'undefined') return;
+    document.querySelectorAll('[data-summary-phase-line-chart], #financePhaseLineCharts canvas').forEach(canvas => {
+      updateLoanLinesChartTheme(Chart.getChart?.(canvas) || canvas._chart);
+    });
+  });
+});
+
 function renderLoanLinesBarChart(canvas, lines = [], chartKey = '') {
   if (!canvas || typeof Chart === 'undefined') return null;
   const existingChart = Chart.getChart?.(canvas) || canvas._chart;
@@ -7257,6 +7349,7 @@ function renderLoanLinesBarChart(canvas, lines = [], chartKey = '') {
   const safeLines = Array.isArray(lines) ? lines : [];
   const labels = safeLines.map((line, idx) => line.name || `Línea ${idx + 1}`);
   const totals = safeLines.map(line => financeLoanLineChartTotals(line));
+  const chartTheme = loanLinesChartThemeColors();
 
   if (!labels.length) {
     const ctx = canvas.getContext('2d');
@@ -7291,7 +7384,7 @@ function renderLoanLinesBarChart(canvas, lines = [], chartKey = '') {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { labels: { color: '#94a3b8' } },
+        legend: { labels: { color: chartTheme.text } },
         tooltip: {
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${financeMoney(ctx.raw)}`,
@@ -7307,8 +7400,8 @@ function renderLoanLinesBarChart(canvas, lines = [], chartKey = '') {
         },
       },
       scales: {
-        x: { stacked: false, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,.10)' } },
-        y: { stacked: false, beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,.12)' } },
+        x: { stacked: false, ticks: { color: chartTheme.text }, grid: { color: chartTheme.grid } },
+        y: { stacked: false, beginAtZero: true, ticks: { color: chartTheme.text }, grid: { color: chartTheme.grid } },
       },
     },
   });
@@ -20050,8 +20143,13 @@ function unifiedWorkspaceSnapshot() {
 
   const soldStates = new Set(['reservado', 'con_cpp', 'tramite_legal_activado', 'escriturado_traspasado', 'vivienda_entregada']);
   const sold = units.filter(unit => soldStates.has(normalizedUnitStatus(unit.estado))).length;
-  const allRequirements = financePhases.flatMap(phase => (phase.requirements || []).filter(item => !item.isArchived));
-  const requirementsDone = allRequirements.filter(item => item.status === 'CUMPLIDO').length;
+  const summaryFinanceTotals = window.__LAST_SUMMARY_PAYLOAD__?.financial?.totals || {};
+  const financeControlTotals = FINANCE_CONTROL?.totals || {};
+  const debtDisbursed = Number(financeControlTotals.totalDisbursed ?? summaryFinanceTotals.disbursed ?? 0);
+  const debtAmortized = Number(financeControlTotals.totalAmortized ?? summaryFinanceTotals.amortized ?? 0);
+  const debtPaidPct = debtDisbursed > 0
+    ? Math.max(0, Math.min(100, Math.round(debtAmortized / debtDisbursed * 100)))
+    : 0;
   const activePermits = (__permits?.items || []).filter(item => permitStatus(item) !== 'waived');
   const approvedPermits = activePermits.filter(item => permitStatus(item) === 'approved').length;
   const legalDone = units.filter(unit => {
@@ -20075,7 +20173,7 @@ function unifiedWorkspaceSnapshot() {
     },
     overview: {
       commercial: { value: sold, total: units.length, label: 'unidades comprometidas' },
-      finance: { value: requirementsDone, total: allRequirements.length, label: 'requisitos cumplidos' },
+      finance: { value: debtPaidPct, total: 100, label: 'deuda amortizada', format: 'percent' },
       technical: { value: approvedPermits, total: activePermits.length, label: 'permisos aprobados' },
       legal: { value: legalDone, total: units.length, label: 'unidades inscritas' }
     },

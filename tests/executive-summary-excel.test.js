@@ -9,6 +9,8 @@ const PizZip = require('pizzip');
 const { buildExecutiveSummaryWorkbook } = require('../services/executiveSummaryExcel');
 const { buildExecutiveMovementRows, buildExecutiveFinancialChartGroups } = require('../services/executiveSummaryData');
 
+const pixelPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+X5WjNwAAAABJRU5ErkJggg==';
+
 const datoRow = {
   'UNIDAD': 'A-01', 'CLIENTE': 'Cliente Demo', 'ESTATUS': 'CON CPP',
   'PRECIO DE VENTA': 150000, 'MONTO CPP': 120000, 'BANCO DEL CLIENTE': 'Banco Demo',
@@ -38,7 +40,11 @@ test('el Excel ejecutivo contiene cuatro hojas, tablas, fórmulas y gráficas na
     ...buildExecutiveFinancialChartGroups(financeDocument, movementRows)
   ];
   const buffer = await buildExecutiveSummaryWorkbook({
-    summary: { projectName: 'Proyecto Demo', updatedAt: new Date('2026-10-28'), units: { total: 1, sold: 1 }, progressPct: 50, salesAmount: 150000, cppAmount: 120000 },
+    summary: {
+      projectName: 'Proyecto Demo', updatedAt: new Date('2026-10-28'), units: { total: 1, sold: 1 },
+      progressPct: 50, salesAmount: 150000, cppAmount: 120000,
+      logoImage: { path: pixelPng }, coverImage: { path: pixelPng }
+    },
     datoRows: [datoRow], movementRows, chartGroups
   });
   if (process.env.WRITE_EXECUTIVE_XLSX_FIXTURE === '1') {
@@ -53,13 +59,15 @@ test('el Excel ejecutivo contiene cuatro hojas, tablas, fórmulas y gráficas na
   assert.equal(workbook.getWorksheet('Dato único').getTable('DatoUnicoTable').name, 'DatoUnicoTable');
   assert.equal(workbook.getWorksheet('Movimientos').getTable('MovimientosTable').name, 'MovimientosTable');
   assert.match(workbook.getWorksheet('Resumen').getCell('A6').value.formula, /ROWS\(DatoUnicoTable/);
+  assert.equal(workbook.getWorksheet('Resumen').getImages().length, 2);
   assert.ok(workbook.getWorksheet('Gráficas').getCell('J7').value);
 
   const zip = new PizZip(buffer);
   const chartFiles = Object.keys(zip.files).filter(name => /^xl\/charts\/chart\d+\.xml$/.test(name));
   assert.equal(chartFiles.length, chartGroups.length);
   assert.match(zip.file('xl/worksheets/sheet4.xml').asText(), /<drawing r:id="rIdCharts"\/>/);
-  assert.match(zip.file('xl/drawings/drawing1.xml').asText(), /graphicFrame/);
+  const drawingFiles = Object.keys(zip.files).filter(name => /^xl\/drawings\/drawing\d+\.xml$/.test(name));
+  assert.ok(drawingFiles.some(name => /graphicFrame/.test(zip.file(name).asText())));
 });
 
 test('el Excel ejecutivo también abre cuando todavía no hay filas ni gráficas', async () => {

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <script src="/js/branding.js"></script>
   <link href="/css/base.css" rel="stylesheet" />
-  <link href="/css/theme.css?v=summary-year-pills-v1" rel="stylesheet" />
+  <link href="/css/theme.css?v=summary-pptx-export-v1" rel="stylesheet" />
   <link href="/css/project-unified.css?v=23" rel="stylesheet" />
   <link href="/css/legal.css?v=3" rel="stylesheet" />
   <link rel="icon" type="image/png" href="/assets/TrustForBanksSimbol.png" />
@@ -1871,6 +1871,7 @@ body.light-theme .provider-exclusive {
       <span class="summary-action-label">Exportar</span>
       <a id="exportSummaryPdf"  class="btn btn-primary btn-sm"  href="#">PDF</a>
       <a id="exportSummaryXlsx" class="btn btn-ghost  btn-sm"  href="#">Excel</a>
+      <a id="exportSummaryPptx" class="btn btn-ghost  btn-sm"  href="#">PowerPoint</a>
     </div>
     <div class="summary-date-filter summary-action-group" aria-label="Rango de fechas para el informe">
         <span class="summary-action-label">Período y comparación</span>
@@ -2216,9 +2217,9 @@ body.light-theme .provider-exclusive {
   <div class="ba-two">
     <div class="ba-col">
       <h3>Antes</h3>
-      <div class="row gap-8">
-        <input id="baBeforeInput" type="file" multiple accept="image/*" />
-        <button id="baBeforeBtn" class="btn btn-primary btn-sm">Subir</button>
+      <div class="row gap-8 ba-upload-row">
+        <input id="baBeforeInput" class="ba-upload-input" type="file" multiple accept="image/*" hidden />
+        <button id="baBeforeBtn" class="btn btn-primary btn-sm" type="button">Subir fotos</button>
       </div>
       <div id="baBeforeGrid" class="ba-grid" style="margin-top:8px;"></div>
     </div>
@@ -2227,9 +2228,9 @@ body.light-theme .provider-exclusive {
 
     <div class="ba-col">
       <h3>Después</h3>
-      <div class="row gap-8">
-        <input id="baAfterInput" type="file" multiple accept="image/*" />
-        <button id="baAfterBtn" class="btn btn-primary btn-sm">Subir</button>
+      <div class="row gap-8 ba-upload-row">
+        <input id="baAfterInput" class="ba-upload-input" type="file" multiple accept="image/*" hidden />
+        <button id="baAfterBtn" class="btn btn-primary btn-sm" type="button">Subir fotos</button>
       </div>
       <div id="baAfterGrid" class="ba-grid" style="margin-top:8px;"></div>
     </div>
@@ -2994,7 +2995,7 @@ body.light-theme .provider-exclusive {
               <span class="technical-common-areas-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="technical-common-areas-content">
-              <p>El avance se calcula automáticamente desde las actividades aplicables de cada zona.</p>
+              <p>Zonas comunes: El avance se calcula automáticamente desde las actividades aplicables de cada zona.</p>
               <div id="technicalCommonAreasList" class="technical-common-areas-list"></div>
             </div>
           </details>
@@ -3173,11 +3174,11 @@ body.light-theme .provider-exclusive {
 
   <script src="/js/api.js"></script>
   <script src="/js/banks.js"></script>
-  <script src="/js/theme-toggle.js"></script>
+  <script src="/js/theme-toggle.js?v=summary-finance-light-v1"></script>
   <script src="/js/legal.js?v=4"></script>
   <script src="/js/project-3d.js?v=commercial-six-states-v4"></script>
   <script src="/js/project-unified.js?v=23"></script>
-    <script src="/js/project.js?v=fallen-sales-phase-v2-legal-gate-v1"><!-- ROLE-SEP: bump --></script>
+    <script src="/js/project.js?v=summary-pptx-export-v1"><!-- ROLE-SEP: bump --></script>
   <script src="/js/avaluadores.js?v=2"></script>
 
 </body>

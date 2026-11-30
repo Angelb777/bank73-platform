@@ -101,6 +101,12 @@ function ensureRelationshipXml(existing, relationship) {
 function addNativeCharts(buffer, { sheetNumber = 4, sheetName = 'Gráficas', charts = [] } = {}) {
   if (!charts.length) return Buffer.from(buffer);
   const zip = new PizZip(buffer);
+  const drawingNumbers = Object.keys(zip.files).map(name => /^xl\/drawings\/drawing(\d+)\.xml$/.exec(name)?.[1]).filter(Boolean).map(Number);
+  const chartNumbers = Object.keys(zip.files).map(name => /^xl\/charts\/chart(\d+)\.xml$/.exec(name)?.[1]).filter(Boolean).map(Number);
+  const drawingNumber = (drawingNumbers.length ? Math.max(...drawingNumbers) : 0) + 1;
+  const firstChartNumber = (chartNumbers.length ? Math.max(...chartNumbers) : 0) + 1;
+  const drawingPath = `xl/drawings/drawing${drawingNumber}.xml`;
+  const drawingRelsPath = `xl/drawings/_rels/drawing${drawingNumber}.xml.rels`;
   const sheetPath = `xl/worksheets/sheet${sheetNumber}.xml`;
   const sheetFile = zip.file(sheetPath);
   if (!sheetFile) throw new Error(`No se encontró ${sheetPath} para insertar las gráficas nativas.`);
@@ -115,25 +121,26 @@ function addNativeCharts(buffer, { sheetNumber = 4, sheetName = 'Gráficas', cha
   const sheetRelsPath = `xl/worksheets/_rels/sheet${sheetNumber}.xml.rels`;
   const sheetRels = zip.file(sheetRelsPath)?.asText() || '';
   zip.file(sheetRelsPath, ensureRelationshipXml(sheetRels,
-    '<Relationship Id="rIdCharts" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
+    `<Relationship Id="rIdCharts" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${drawingNumber}.xml"/>`
   ));
 
-  zip.file('xl/drawings/drawing1.xml', drawingXml(charts));
+  zip.file(drawingPath, drawingXml(charts));
   const drawingRels = charts.map((_, index) => (
-    `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${index + 1}.xml"/>`
+    `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${firstChartNumber + index}.xml"/>`
   )).join('');
-  zip.file('xl/drawings/_rels/drawing1.xml.rels',
+  zip.file(drawingRelsPath,
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${drawingRels}</Relationships>`
   );
 
   charts.forEach((chart, index) => {
-    zip.file(`xl/charts/chart${index + 1}.xml`, chartXml(chart, index + 1, sheetName));
+    const chartNumber = firstChartNumber + index;
+    zip.file(`xl/charts/chart${chartNumber}.xml`, chartXml(chart, chartNumber, sheetName));
   });
 
   let contentTypes = zip.file('[Content_Types].xml').asText();
   const overrides = [
-    '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>',
-    ...charts.map((_, index) => `<Override PartName="/xl/charts/chart${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`)
+    `<Override PartName="/xl/drawings/drawing${drawingNumber}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`,
+    ...charts.map((_, index) => `<Override PartName="/xl/charts/chart${firstChartNumber + index}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`)
   ].filter(item => !contentTypes.includes(item)).join('');
   contentTypes = contentTypes.replace('</Types>', `${overrides}</Types>`);
   zip.file('[Content_Types].xml', contentTypes);

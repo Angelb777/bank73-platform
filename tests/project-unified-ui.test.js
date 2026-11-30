@@ -105,7 +105,7 @@ test('un clic de etapa abre una sola ficha integral', () => {
   assert.match(unified, /event\.stopPropagation\(\)/);
   assert.match(html, /project-unified\.css\?v=23/);
   assert.match(html, /project-unified\.js\?v=23/);
-  assert.match(html, /project\.js\?v=fallen-sales-phase-v2/);
+  assert.match(html, /project\.js\?v=summary-pptx-export-v1/);
 });
 
 test('etapas y unidades alterna entre comercial finanzas y tecnica sin duplicar unidades', () => {

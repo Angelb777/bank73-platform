@@ -383,6 +383,22 @@ async function buildExecutiveSummaryWorkbook({ summary, datoRows, movementRows, 
     } catch (_) {}
   }
 
+  const coverMatch = String(summary.coverImage?.path || '')
+    .match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/i);
+  if (coverMatch) {
+    try {
+      const coverId = wb.addImage({
+        base64: String(summary.coverImage.path).split(',')[1],
+        extension: coverMatch[1].toLowerCase() === 'jpeg' ? 'jpeg' : 'png'
+      });
+      wsSummary.addImage(coverId, {
+        tl: { col: 4.45, row: 13.35 },
+        ext: { width: 270, height: 112 },
+        editAs: 'oneCell'
+      });
+    } catch (_) {}
+  }
+
   const buffer = Buffer.from(await wb.xlsx.writeBuffer());
   return addNativeCharts(buffer, { sheetNumber: 4, sheetName: 'Gráficas', charts: nativeCharts });
 }

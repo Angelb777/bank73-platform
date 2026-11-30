@@ -19,6 +19,7 @@
       btn.title = next === LIGHT ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro';
       btn.setAttribute('aria-label', btn.title);
     });
+    document.dispatchEvent(new CustomEvent('app-theme-change', { detail: { theme: next } }));
   }
 
   function setTheme(theme) {

@@ -31,6 +31,7 @@ const { normalizeCaptureChannel, captureChannelForVenta } = require('../services
 const { customerPaymentRecipientTotals, customerPaymentSummary } = require('../services/customerPayments');
 const { buildProjectCollectionCoverage } = require('../services/projectCollectionCoverage');
 const { buildExecutiveSummaryWorkbook, numberValue } = require('../services/executiveSummaryExcel');
+const { buildExecutiveSummaryPowerPoint } = require('../services/executiveSummaryPowerPoint');
 const { normalizeTechnicalCommonAreas, overallCommonAreaProgress } = require('../services/technicalCommonAreas');
 const {
   normalizeUnitTechnicalProgress,
@@ -4674,9 +4675,9 @@ router.get('/:id/summary', requireProjectAccess(), async (req, res) => {
 });
 
 // ==============================
-// EXPORT RESUMEN (PDF / XLSX)
+// EXPORT RESUMEN (PDF / XLSX / PPTX)
 // POST /api/projects/:id/summary/export
-// body: { format:'pdf'|'xlsx', charts?: { [key]: 'data:image/png;base64,...' } }
+// body: { format:'pdf'|'xlsx'|'pptx', charts?: { [key]: 'data:image/png;base64,...' } }
 // ==============================
 router.post('/:id/summary/export', requireProjectAccess(), async (req, res) => {
   try {
@@ -4685,8 +4686,8 @@ router.post('/:id/summary/export', requireProjectAccess(), async (req, res) => {
     const reportPeriod = parseReportPeriod(req.body?.reportPeriod || {});
 
     const format = String(req.body?.format || 'pdf').toLowerCase();
-    if (!['pdf', 'xlsx'].includes(format)) {
-      return res.status(400).json({ error: 'format inválido (usa pdf o xlsx)' });
+    if (!['pdf', 'xlsx', 'pptx'].includes(format)) {
+      return res.status(400).json({ error: 'format inválido (usa pdf, xlsx o pptx)' });
     }
 
     const project = await Project.findOne({ _id: id, tenantKey }).lean();
@@ -5012,6 +5013,7 @@ if (isSoldLikeStatus(st)) U.sold++;
     const summary = {
       projectName: project.name || 'Proyecto',
       logoImage: project.logoImage || null,
+      coverImage: project.coverImage || null,
       projectType: project.projectType || '',
       promoterName: exportPrimaryPromoter?.name || exportPrimaryPromoter?.email || '',
       promoterCompanyName: project.legalData?.promoterLegalName || exportPrimaryPromoter?.promoterProfile?.companyName || '',
@@ -5048,6 +5050,8 @@ if (isSoldLikeStatus(st)) U.sold++;
 
     const charts = req.body?.charts && typeof req.body.charts === 'object' ? req.body.charts : {};
     const datasets = (req.body?.datasets && typeof req.body.datasets === 'object') ? req.body.datasets : {};
+    if (datasets.project?.logoImage?.path) summary.logoImage = datasets.project.logoImage;
+    if (datasets.project?.coverImage?.path) summary.coverImage = datasets.project.coverImage;
     const exportedPeriodActivity = periodActivity || datasets.periodActivity || null;
     const exportedFinancePhases =
       Array.isArray(financePhases) && financePhases.length
@@ -5089,6 +5093,14 @@ if (isSoldLikeStatus(st)) U.sold++;
       const m = dataUrl.match(/^data:image\/\w+;base64,(.+)$/i);
       if (!m) return null;
       return Buffer.from(m[1], 'base64');
+    }
+
+    function presentationImageData(buffer) {
+      if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
+      const isPng = buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+      const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8;
+      if (!isPng && !isJpeg) return null;
+      return `data:image/${isPng ? 'png' : 'jpeg'};base64,${buffer.toString('base64')}`;
     }
 
     function fmtDateTime(d) {
@@ -5145,8 +5157,8 @@ if (isSoldLikeStatus(st)) U.sold++;
       return found;
     };
 
-    const resolveProjectLogo = () => {
-      const dataUrl = String(summary?.logoImage?.path || '');
+    const resolveSummaryImage = (media) => {
+      const dataUrl = String(media?.path || '');
       const match = dataUrl.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/i);
       if (!match) return null;
       try {
@@ -5155,6 +5167,9 @@ if (isSoldLikeStatus(st)) U.sold++;
         return null;
       }
     };
+
+    const resolveProjectLogo = () => resolveSummaryImage(summary?.logoImage);
+    const resolveProjectCover = () => resolveSummaryImage(summary?.coverImage);
 
     function header(doc, { projectName, updatedAt }) {
       const margin = doc.page.margins.left;
@@ -5338,6 +5353,7 @@ if (isSoldLikeStatus(st)) U.sold++;
       const contentW = pageW - margin * 2;
       const logoPath = resolveWhiteLogoPath();
       const projectLogo = resolveProjectLogo();
+      const projectCover = resolveProjectCover();
 
       doc.save();
       doc.rect(0, 0, pageW, pageH).fill(BRAND_BLUE);
@@ -5378,9 +5394,28 @@ if (isSoldLikeStatus(st)) U.sold++;
 
       const panelY = 332;
       const panelH = 170;
-      doc.save();
-      roundRect(doc, margin, panelY, contentW, panelH, 10).fill('#FFFFFF').stroke('#DDE7F2');
-      doc.restore();
+      if (projectCover) {
+        try {
+          doc.save();
+          roundRect(doc, margin, panelY, contentW, panelH, 10).clip();
+          doc.image(projectCover, margin, panelY, {
+            cover: [contentW, panelH],
+            align: 'center',
+            valign: 'center'
+          });
+          doc.fillOpacity(0.72).rect(margin, panelY, contentW, panelH).fill(BRAND_BLUE_DARK);
+          doc.restore();
+        } catch (error) {
+          console.warn('[PDF] Error dibujando la portada del proyecto:', error?.message || error);
+          doc.save();
+          roundRect(doc, margin, panelY, contentW, panelH, 10).fill('#FFFFFF').stroke('#DDE7F2');
+          doc.restore();
+        }
+      } else {
+        doc.save();
+        roundRect(doc, margin, panelY, contentW, panelH, 10).fill('#FFFFFF').stroke('#DDE7F2');
+        doc.restore();
+      }
 
       const kpiW = contentW / 4;
       const periodTotals = periodActivity?.totals || {};
@@ -5404,11 +5439,11 @@ if (isSoldLikeStatus(st)) U.sold++;
           doc.lineWidth(0.5).moveTo(x, panelY + 26).lineTo(x, panelY + panelH - 26).stroke('#DDE7F2');
           doc.restore();
         }
-        doc.fontSize(9).fillColor(TEXT_MUTED).text(item.label, x + 16, panelY + 42, { width: kpiW - 32, align: 'center' });
-        doc.fontSize(22).fillColor(BRAND_BLUE).text(item.value, x + 16, panelY + 70, { width: kpiW - 32, align: 'center' });
+        doc.fontSize(9).fillColor(projectCover ? '#DCEBFA' : TEXT_MUTED).text(item.label, x + 16, panelY + 42, { width: kpiW - 32, align: 'center' });
+        doc.fontSize(22).fillColor(projectCover ? '#FFFFFF' : BRAND_BLUE).text(item.value, x + 16, panelY + 70, { width: kpiW - 32, align: 'center' });
       });
 
-      doc.fontSize(10).fillColor('#334155')
+      doc.fontSize(10).fillColor(projectCover ? '#EAF2FB' : '#334155')
         .text(
           summary.periodLabel
             ? 'Actividad registrada con fecha dentro del periodo seleccionado.'
@@ -5739,7 +5774,8 @@ if (isSoldLikeStatus(st)) U.sold++;
         };
       }
 
-      if (title === 'Cobertura de deuda con cobros pendientes') {
+      if (title === 'Cobertura CPPs vigentes vs. deuda bancaria pendiente'
+        || title === 'Cobertura de deuda con cobros pendientes') {
         const coverage = financialData.collectionCoverage || {};
         const buckets = coverage.buckets || {};
         return {
@@ -6650,7 +6686,7 @@ if (isSoldLikeStatus(st)) U.sold++;
           'Comparación por fase (Usos)',
           'Comparación por fase (Fuentes)',
           'Líneas de crédito',
-          'Cobertura de deuda con cobros pendientes'
+          'Cobertura CPPs vigentes vs. deuda bancaria pendiente'
         ]
       }
     ];
@@ -6681,6 +6717,28 @@ if (isSoldLikeStatus(st)) U.sold++;
       }
     }
 
+    if (format === 'pptx') {
+      const evidence = [];
+      for (const item of beforeAfter) {
+        const buffer = await anyImageToBuffer(item?.src || item?.path || '', item);
+        const data = presentationImageData(buffer);
+        if (!data) continue;
+        evidence.push({
+          data,
+          tag: String(item?.tag || item?.baTag || '').toUpperCase() === 'AFTER' ? 'AFTER' : 'BEFORE'
+        });
+      }
+      const presentation = await buildExecutiveSummaryPowerPoint({
+        summary,
+        datasets,
+        charts,
+        beforeAfter: evidence
+      });
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+      res.setHeader('Content-Disposition', `attachment; filename="${reportFilename('pptx')}"`);
+      return res.end(presentation);
+    }
+
     if (format === 'xlsx') {
       const ventaForUnit = unit => ventasByCurrentKey.get(`UNIT:${String(unit?._id || '')}`)
         || ventasByCurrentKey.get(`LOT:${unitKey(unit?.manzana, unit?.lote)}`)
@@ -6698,8 +6756,9 @@ if (isSoldLikeStatus(st)) U.sold++;
         }
       }
 
-      const coverageTable = chartRows('Cobertura de deuda con cobros pendientes', datasets);
-      const coverageGroup = chartGroupFromTable('Resumen Financiero', 'Cobertura de deuda con cobros pendientes', coverageTable);
+      const coverageTitle = 'Cobertura CPPs vigentes vs. deuda bancaria pendiente';
+      const coverageTable = chartRows(coverageTitle, datasets);
+      const coverageGroup = chartGroupFromTable('Resumen Financiero', coverageTitle, coverageTable);
       if (coverageGroup) chartGroups.push(coverageGroup);
       chartGroups.push(...buildExecutiveFinancialChartGroups(financeDocument || {}, movementRows));
 

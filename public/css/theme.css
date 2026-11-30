@@ -421,6 +421,18 @@ body.light-theme #tab-resumen .summary-chart-box canvas {
   background: transparent;
 }
 
+body.light-theme #tab-resumen .summary-phase-composition-section,
+body.light-theme #tab-resumen .summary-phase-lines-section {
+  background: #ffffff;
+  border-color: #d7dfec;
+  color: #172033;
+}
+
+body.light-theme #tab-resumen .summary-phase-donut-panel {
+  background: #f8fafc;
+  border-color: #d7dfec;
+}
+
 body.light-theme #tab-resumen .summary-year-pill {
   background: #eaf2ff;
   border: 1px solid #bfdbfe;
@@ -1845,6 +1857,8 @@ input[type="checkbox"].chk-box { width: auto; transform: translateY(1px); }
 
 .ba-two{display:grid;grid-template-columns:1fr 1px 1fr;gap:16px;align-items:flex-start}
 .ba-col h3{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ba-upload-row{align-items:center;min-height:40px}
+.ba-upload-row .btn{min-width:118px}
 .ba-divider{width:1px;background:rgba(148,163,184,.25);height:100%}
 .ba-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 @media(max-width:1100px){.ba-two{grid-template-columns:1fr;}.ba-divider{display:none}}
@@ -8112,6 +8126,7 @@ body.light-theme #tab-resumen #summaryHeader .summary-action-label {
 
 #tab-resumen #summaryHeader #exportSummaryPdf,
 #tab-resumen #summaryHeader #exportSummaryXlsx,
+#tab-resumen #summaryHeader #exportSummaryPptx,
 #tab-resumen #summaryHeader #importDatoUnicoBtn {
   min-height: 48px;
   display: inline-flex;
