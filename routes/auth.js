@@ -381,7 +381,15 @@ router.post('/account-deletion', auth, async (req, res) => {
     const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
     if (user.role === 'admin') {
-      return res.status(403).json({ error: 'Una cuenta administradora no puede eliminarse desde aquí. Transfiere primero la administración.' });
+      const otherActiveAdmins = await User.countDocuments({
+        tenantKey: user.tenantKey,
+        role: 'admin',
+        status: 'active',
+        _id: { $ne: user._id }
+      });
+      if (!otherActiveAdmins) {
+        return res.status(409).json({ error: 'No puedes eliminar la única cuenta administradora. Crea o activa otro administrador primero.' });
+      }
     }
 
     const password = String(req.body?.password || '');
