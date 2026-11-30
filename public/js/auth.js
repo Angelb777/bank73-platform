@@ -7,6 +7,12 @@
   const pwd    = document.getElementById('password');
   const toggle = document.getElementById('togglePwd');
 
+  if (msg && new URLSearchParams(location.search).get('accountDeleted') === '1') {
+    msg.textContent = 'Tu cuenta se ha eliminado correctamente.';
+    msg.style.color = '#34d399';
+    history.replaceState({}, '', location.pathname);
+  }
+
   // === Storage helpers ===
   function setAuth(token, role, status, extra = {}) {                // ROLE-SEP
     try {

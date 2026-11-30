@@ -7,10 +7,17 @@
   <script src="/js/branding.js"></script>
   <link href="/css/base.css" rel="stylesheet" />
   <link href="/css/theme.css?v=disbursement-review-v2" rel="stylesheet" />
-  <link href="/css/legal.css?v=3" rel="stylesheet" />
+  <link href="/css/legal.css?v=4" rel="stylesheet" />
   <link rel="icon" type="image/png" href="/assets/TrustForBanksSimbol.png" />
 
   <style>
+    /* El portfolio puede superar la altura de la ventana. base.css fija body al
+       100%, lo que dejaba de pintar su fondo al continuar haciendo scroll. */
+    body {
+      height: auto;
+      min-height: 100vh;
+    }
+
     /* FAB y modal */
     .fab {
       position: fixed; right: 24px; bottom: 24px;
@@ -1804,7 +1811,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/banks.js"></script>
   <script src="/js/theme-toggle.js"></script>
-  <script src="/js/legal.js?v=4"></script>
+  <script src="/js/legal.js?v=5"></script>
   <script src="/js/portfolio.js?v=legal-gate-v1"></script>
 </body>
 </html>

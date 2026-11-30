@@ -8,7 +8,76 @@
     nav.dataset.legalLinks = 'true';
     nav.setAttribute('aria-label', 'Información legal');
     nav.innerHTML = '<a href="/legal/terms">Términos y NDA</a><a href="/legal/privacy">Privacidad</a><a href="/legal/legal-notice">Aviso legal</a>';
+    const canDeleteAccount = protectedPage && typeof API !== 'undefined' && API.getToken?.() && API.getRole?.() !== 'admin';
+    if (canDeleteAccount) {
+      const deleteLink = document.createElement('button');
+      deleteLink.type = 'button';
+      deleteLink.className = 'legal-account-delete-link';
+      deleteLink.textContent = 'Eliminar mi cuenta';
+      deleteLink.addEventListener('click', openAccountDeletionDialog);
+      nav.appendChild(deleteLink);
+    }
     document.body.appendChild(nav);
+  }
+
+  function openAccountDeletionDialog() {
+    if (document.querySelector('[data-account-deletion-dialog]')) return;
+    const root = document.createElement('div');
+    root.className = 'legal-gate account-deletion-gate';
+    root.dataset.accountDeletionDialog = 'true';
+    root.innerHTML = `
+      <section class="legal-gate-dialog account-deletion-dialog" role="dialog" aria-modal="true" aria-labelledby="accountDeletionTitle">
+        <button type="button" class="account-deletion-close" data-account-deletion-close aria-label="Cerrar">&times;</button>
+        <div class="account-deletion-icon" aria-hidden="true">!</div>
+        <h2 id="accountDeletionTitle">Eliminar mi cuenta</h2>
+        <p>Esta acción es permanente. Perderás el acceso a la plataforma y se eliminarán tu cuenta y tus aceptaciones legales. Los registros operativos que deban conservar su trazabilidad no se borrarán.</p>
+        <label class="account-deletion-field">
+          <span>Contraseña actual</span>
+          <input type="password" data-account-deletion-password autocomplete="current-password" placeholder="Introduce tu contraseña">
+        </label>
+        <label class="account-deletion-field">
+          <span>Escribe <strong>ELIMINAR</strong> para confirmar</span>
+          <input type="text" data-account-deletion-confirm autocomplete="off" spellcheck="false" placeholder="ELIMINAR">
+        </label>
+        <p class="legal-gate-message" data-account-deletion-message aria-live="polite"></p>
+        <div class="legal-gate-actions account-deletion-actions">
+          <button type="button" class="btn ghost" data-account-deletion-cancel>Cancelar</button>
+          <button type="button" class="btn account-deletion-submit" data-account-deletion-submit disabled>Eliminar definitivamente</button>
+        </div>
+      </section>`;
+    document.body.appendChild(root);
+
+    const password = root.querySelector('[data-account-deletion-password]');
+    const confirmation = root.querySelector('[data-account-deletion-confirm]');
+    const submit = root.querySelector('[data-account-deletion-submit]');
+    const message = root.querySelector('[data-account-deletion-message]');
+    const close = () => root.remove();
+    const sync = () => {
+      submit.disabled = !password.value || confirmation.value.trim().toUpperCase() !== 'ELIMINAR';
+    };
+
+    password.addEventListener('input', sync);
+    confirmation.addEventListener('input', sync);
+    root.querySelector('[data-account-deletion-close]').addEventListener('click', close);
+    root.querySelector('[data-account-deletion-cancel]').addEventListener('click', close);
+    root.addEventListener('click', event => { if (event.target === root) close(); });
+    root.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+    submit.addEventListener('click', async () => {
+      submit.disabled = true;
+      message.textContent = '';
+      try {
+        await API.post('/api/auth/account-deletion', {
+          password: password.value,
+          confirmation: confirmation.value.trim()
+        });
+        API.logout();
+        location.replace('/login?accountDeleted=1');
+      } catch (error) {
+        message.textContent = error.message || 'No se pudo eliminar la cuenta.';
+        sync();
+      }
+    });
+    password.focus();
   }
 
   function gateMarkup(status) {

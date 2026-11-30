@@ -374,6 +374,44 @@ router.get('/me', auth, async (req, res) => {
   }
 });
 
+// Eliminación voluntaria de la cuenta autenticada. Los registros operativos
+// conservan su trazabilidad, pero dejan de estar vinculados a una cuenta activa.
+router.post('/account-deletion', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+    if (user.role === 'admin') {
+      return res.status(403).json({ error: 'Una cuenta administradora no puede eliminarse desde aquí. Transfiere primero la administración.' });
+    }
+
+    const password = String(req.body?.password || '');
+    const confirmation = String(req.body?.confirmation || '').trim().toUpperCase();
+    if (confirmation !== 'ELIMINAR') {
+      return res.status(400).json({ error: 'Escribe ELIMINAR para confirmar.' });
+    }
+    if (!password || !verifyPassword(password, user.password)) {
+      return res.status(400).json({ error: 'La contraseña no es correcta.' });
+    }
+
+    await audit(req, 'auth.account_deleted', {
+      tenantKey: user.tenantKey,
+      actorUserId: user._id,
+      actorEmail: user.email,
+      actorRole: user.role,
+      targetType: 'user',
+      targetId: user._id,
+      message: 'Cuenta eliminada por el propio usuario'
+    });
+
+    await LegalAcceptance.deleteMany({ userId: user._id });
+    await User.deleteOne({ _id: user._id });
+
+    return res.json({ ok: true, message: 'Tu cuenta ha sido eliminada.' });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+});
+
 router.get('/promoter-profile', auth, requireLegalAcceptance, async (req, res) => {
   try {
     const user = await User.findOne({ _id: req.user.userId, tenantKey: req.user.tenantKey }, { password: 0 });
