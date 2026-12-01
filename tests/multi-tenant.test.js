@@ -200,3 +200,58 @@ test('bank can open a project assigned to another member of the active tenant', 
   ]);
   assert.equal(req.tenantKey, 'bancodemo');
 });
+
+test('commercial can load the assigned project shell but not its summary', async (t) => {
+  const commercialId = '69e633f62456061d13472265';
+  const originalFindById = Project.findById;
+
+  t.after(() => {
+    Project.findById = originalFindById;
+  });
+
+  Project.findById = () => ({
+    lean: async () => ({
+      _id: 'project-id',
+      tenantKey: 'promoter-demo',
+      publishStatus: 'approved',
+      assignedCommercials: [commercialId]
+    })
+  });
+
+  const run = async path => {
+    let nextCalled = false;
+    let statusCode = 200;
+    let payload;
+    const req = {
+      method: 'GET',
+      baseUrl: '/api/projects',
+      path,
+      params: { id: 'project-id' },
+      body: {},
+      query: {},
+      headers: {},
+      tenantKey: 'promoter-demo',
+      tenant: { key: 'promoter-demo', tenantKey: 'promoter-demo' },
+      user: {
+        role: 'commercial',
+        userId: commercialId,
+        tenantKey: 'promoter-demo'
+      }
+    };
+    const res = {
+      status(code) { statusCode = code; return this; },
+      json(value) { payload = value; return value; }
+    };
+
+    await requireProjectAccess()(req, res, () => { nextCalled = true; });
+    return { nextCalled, statusCode, payload };
+  };
+
+  const projectShell = await run('/project-id');
+  assert.equal(projectShell.nextCalled, true);
+
+  const summary = await run('/project-id/summary');
+  assert.equal(summary.nextCalled, false);
+  assert.equal(summary.statusCode, 403);
+  assert.match(summary.payload.error, /ventas\/unidades/i);
+});

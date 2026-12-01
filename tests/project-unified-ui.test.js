@@ -202,6 +202,16 @@ test('solo tecnico y comercial pierden el resumen y los demas roles conservan la
   assert.match(project, /FULL_ACCESS_ROLES = \['admin','bank','promoter','gerencia','socios','financiero','contable','legal','avaluador'\]/);
 });
 
+test('comercial conserva el diseño actual con cronograma, proyecto comercial y ficha sin requisitos', () => {
+  assert.match(project, /const canViewCommercial = canViewAllProjectAreas \|\| role === 'commercial'/);
+  assert.match(project, /const canViewFinance = canViewAllProjectAreas/);
+  assert.match(project, /const canViewTechnical = canViewAllProjectAreas \|\| role === 'tecnico'/);
+  assert.match(unified, /commercialShell\.hidden = !snapshot\.capabilities\.unitsWorkspace/);
+  assert.match(unified, /snapshot\.capabilities\.commercial\) tabs\.push\(\['commercial', 'Comercial'\]\)/);
+  assert.match(unified, /snapshot\.capabilities\.finance\) tabs\.push\(\['requirements', 'Requisitos'\]\)/);
+  assert.match(unified, /: \[\['commercial', 'Comercial'\]\]/);
+});
+
 test('los editores integrales comparten permisos y banco solo edita imagenes del proyecto', () => {
   assert.match(project, /FULL_EDIT_ROLES = \['admin','promoter','gerencia','socios','financiero','contable','legal'\]/);
   assert.match(project, /PROJECT_MEDIA_EDIT_ROLES = \[\.\.\.FULL_EDIT_ROLES, 'bank'\]/);

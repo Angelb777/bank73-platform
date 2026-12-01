@@ -412,7 +412,9 @@ function requireProjectAccess(options = {}) {
 
         // ✅ Antes commercial sólo podía ventas/unidades.
         // ✅ Ahora también permitimos documentos, pero luego las rutas filtran por carpeta commercial.
-        if (commercialOnlySales && !(area.isSales || area.isDocs)) {
+        // La ficha base es necesaria para montar el workspace actual
+        // (cronograma + vista Comercial). El resto de areas siguen bloqueadas.
+        if (commercialOnlySales && !(area.isProjectRead || area.isSales || area.isDocs)) {
           return res.status(403).json({
             error: 'Comercial sólo puede acceder a ventas/unidades y documentos comerciales del proyecto'
           });
