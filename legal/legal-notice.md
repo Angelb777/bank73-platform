@@ -1,10 +1,12 @@
 # Aviso legal
 
-**Versión 1.0.0 — vigente desde el 26 de noviembre de 2026**
+**Versión 1.1.0 — vigente desde el 2 de diciembre de 2026**
 
 ## 1. Titular
 
 BANK73 es titularidad de **DATO ÚNICO, S.A.**, Sociedad Anónima de la República de Panamá, RUC 155782684-2-2026, DV 80, Folio Real 155782684, constituida e inscrita el 10 de abril de 2026.
+
+**Domicilio inscrito:** Ave. 10a Oeste, Doleguita, edificio Gesproban, planta alta, ciudad de David, provincia de Chiriquí, República de Panamá.
 
 **Contacto legal:** info@bank73.com
 
@@ -28,7 +30,7 @@ El usuario utilizará los contenidos lícitamente y respetará los derechos y la
 
 La información puede proceder de organizaciones clientes. DATO ÚNICO, S.A. mantendrá confidencial la información no pública recibida y la tratará sólo para las finalidades autorizadas, conforme a los contratos y la normativa aplicable.
 
-Los indicadores automáticos son instrumentos de apoyo y deben ser revisados por personal competente. Las obligaciones de servicio y responsabilidad serán las establecidas en los contratos y en la ley.
+Los indicadores automáticos, cuando estén disponibles, son instrumentos exclusivamente orientativos y deben ser revisados por personal competente. BANK73 no adopta por sí sola decisiones crediticias, contractuales o equivalentes. Las obligaciones de servicio y responsabilidad serán las establecidas en los contratos y en la ley.
 
 ## 6. Terceros
 

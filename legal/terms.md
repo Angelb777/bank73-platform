@@ -1,10 +1,12 @@
 # Términos y condiciones de uso y acuerdo de confidencialidad
 
-**Versión 1.0.0 — vigente desde el 26 de noviembre de 2026**
+**Versión 1.1.0 — vigente desde el 2 de diciembre de 2026**
 
 ## 1. Titular y aceptación
 
 BANK73 es una plataforma tecnológica titularidad de **DATO ÚNICO, S.A.**, sociedad anónima constituida en la República de Panamá, RUC 155782684-2-2026, DV 80, Folio Real 155782684, constituida e inscrita el 10 de abril de 2026.
+
+Su domicilio inscrito se encuentra en **Ave. 10a Oeste, Doleguita, edificio Gesproban, planta alta, ciudad de David, provincia de Chiriquí, República de Panamá**.
 
 El canal oficial de contacto es **info@bank73.com**.
 
@@ -37,6 +39,8 @@ El usuario no podrá:
 - introducir código dañino o realizar pruebas de seguridad sin autorización escrita;
 - utilizar BANK73 para vulnerar derechos, contratos o leyes;
 - cargar información cuya obtención o comunicación carezca de base jurídica;
+- introducir números o credenciales de cuentas bancarias, credenciales de banca electrónica, números completos de tarjetas de pago, PIN, CVV u otros datos de autenticación financiera;
+- introducir datos sensibles que no sean estrictamente necesarios y estén expresamente autorizados por la organización responsable;
 - presentar cálculos, indicadores o scorings automáticos como decisiones definitivas sin revisión competente.
 
 ## 6. Información aportada
@@ -45,9 +49,11 @@ El usuario y su organización conservan los derechos que les correspondan sobre 
 
 La incorporación de información no transfiere su propiedad a DATO ÚNICO, S.A. Sólo se conceden las facultades técnicas necesarias para alojarla, organizarla, procesarla y ponerla a disposición de usuarios autorizados para prestar el servicio.
 
+Cuando resulte necesario para identificar a una persona vinculada con una operación o documento, podrán incorporarse datos identificativos y copias de cédula, documento nacional de identidad o pasaporte. Su incorporación deberá ser pertinente, proporcionada, contar con base jurídica y limitarse a usuarios autorizados. BANK73 no está destinada a almacenar datos de menores ni credenciales o datos de cuentas bancarias y medios de pago.
+
 ## 7. Exactitud y decisiones
 
-Los usuarios deben verificar la exactitud, vigencia e integridad de la información. Los cálculos, categorías, alertas, resúmenes, estados automáticos y scorings son instrumentos de apoyo y deben ser revisados antes de adoptar decisiones contractuales, crediticias, técnicas, comerciales o legales.
+Los usuarios deben verificar la exactitud, vigencia e integridad de la información. Los cálculos, categorías, alertas, resúmenes, estados automáticos y scorings son instrumentos de apoyo y deben ser revisados antes de adoptar decisiones contractuales, crediticias, técnicas, comerciales o legales. Las funciones de scoring no se encuentran activas en la fecha de esta versión. Si se activan, tendrán carácter exclusivamente orientativo y ninguna decisión con efectos relevantes sobre una persona podrá adoptarse únicamente de forma automatizada.
 
 ## 8. Acuerdo de confidencialidad
 
@@ -127,10 +133,12 @@ Cada parte responderá conforme a la ley y los contratos aplicables. Nada excluy
 
 ## 14. Modificaciones y evidencia
 
-Las modificaciones sustanciales requerirán una nueva aceptación. Las versiones anteriores y sus hashes se conservarán como evidencia. BANK73 podrá registrar usuario, versión, fecha y hora, IP, agente de usuario, canal y organización activa al aceptar. La aceptación es válida para ese usuario y versión y no se repite al cambiar de tenant cuando rigen las mismas condiciones.
+Las modificaciones sustanciales requerirán una nueva aceptación. BANK73 conservará las versiones de los documentos y registrará sus hashes para vincular cada aceptación con el texto correspondiente. Podrá registrar usuario, versión, fecha y hora, IP, agente de usuario, canal y organización activa al aceptar. La aceptación es válida para ese usuario y versión y no se repite al cambiar de tenant cuando rigen las mismas condiciones. La evidencia vinculada a una cuenta se conservará mientras ésta exista y después únicamente cuando exista una obligación legal, medida de bloqueo o necesidad debidamente documentada para formular o defender reclamaciones.
 
 ## 15. Legislación y contacto
 
 Este documento se regirá por las leyes de la República de Panamá. Cualquier controversia se someterá a los tribunales competentes conforme a las normas procesales aplicables y, cuando corresponda, a lo pactado válidamente en el contrato celebrado con la organización cliente.
+
+**Domicilio:** Ave. 10a Oeste, Doleguita, edificio Gesproban, planta alta, ciudad de David, provincia de Chiriquí, República de Panamá.
 
 **Contacto legal y soporte:** info@bank73.com

@@ -5,6 +5,7 @@
 !.env.example
 node_modules
 **/node_modules
+tests
 data
 uploads
 temp

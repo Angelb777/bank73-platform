@@ -4,7 +4,7 @@ Los tres documentos de esta carpeta son la fuente versionada que sirve el backen
 
 ## Estado actual
 
-- Versión vigente: `1.0.0`.
+- Versión vigente: `1.1.0`.
 - Documentos aprobados y publicados.
 - Registro de aceptación habilitado.
 - Bloqueo backend activado.
