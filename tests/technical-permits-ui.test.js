@@ -7,6 +7,7 @@ const path = require('node:path');
 
 const projectJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'project.js'), 'utf8');
 const themeCss = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'theme.css'), 'utf8');
+const projectHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'project.html'), 'utf8');
 
 function sourceBetween(start, end) {
   const from = projectJs.indexOf(start);
@@ -41,6 +42,8 @@ test('permit cards have compact and explicit light and dark theme styles', () =>
   assert.match(themeCss, /technical-permit-card\{min-height:230px/);
   assert.match(themeCss, /body\.light-theme #tab-tecnico \.technical-permits-section\{[^}]*background:#fff/);
   assert.match(themeCss, /body:not\(\.light-theme\) #tab-tecnico \.technical-permit-state\{[^}]*color:#f8fafc[^}]*color-scheme:dark/);
+  assert.match(themeCss, /body:not\(\.light-theme\) #tab-tecnico #technicalPermitTemplate\{[^}]*color:#f8fafc[^}]*background:#182238[^}]*color-scheme:dark/);
+  assert.match(themeCss, /body:not\(\.light-theme\) #tab-tecnico #technicalPermitTemplate option\{[^}]*color:#f8fafc[^}]*background:#111827/);
 });
 
 test('permit stages are collapsed summaries that expand on demand', () => {
@@ -53,4 +56,14 @@ test('permit stages are collapsed summaries that expand on demand', () => {
   assert.match(projectJs, /technicalPermitPhaseStorageKey\(phase\)/);
   assert.match(themeCss, /\.technical-permit-phase\.is-collapsed \.technical-permit-phase-grid\{display:none\}/);
   assert.match(themeCss, /\.technical-permit-phase-toggle\{display:grid/);
+});
+
+test('the permit detail opens above the integral stage popup', () => {
+  const renderFlow = sourceBetween('function renderTechnicalPermits', 'function technicalUnitMatchesFilters');
+  const detailFlow = sourceBetween('function openTechnicalPermitDetail', 'function technicalRecommendedTemplate');
+  assert.match(renderFlow, /js-technical-permit-detail/);
+  assert.match(projectJs, /if \(button\) openTechnicalPermitDetail\(button\.dataset\.code\)/);
+  assert.match(detailFlow, /openModal\(item\.title \|\| item\.code/);
+  assert.match(themeCss, /body\.project-unified-ready #modalBackdrop\{z-index:26000\}/);
+  assert.match(projectHtml, /theme\.css\?v=ui-fixes-20261206-v2/);
 });

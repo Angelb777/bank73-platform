@@ -56,11 +56,11 @@ test('el resumen replica la retÃ­cula compacta y elimina paneles duplicados', 
   assert.doesNotMatch(html, /id="sumSalesVsFallen"/);
   assert.doesNotMatch(html, /summaryFinancialProfile|summaryFinanceControlCards|summaryTechnicalKpis|summaryCustomerReportKpis/);
   assert.match(css, /grid-template-columns:\s*repeat\(12, minmax\(0, 1fr\)\)/);
-  assert.match(css, /\.summary-dashboard-grid \.summary-chart-card \{[\s\S]*?height:\s*100%[\s\S]*?display:\s*flex/);
-  assert.match(css, /\.summary-sales-monthly-card \.summary-chart-box \{\s*height:\s*auto;\s*min-height:\s*270px/);
-  assert.match(css, /\.summary-permits-card \.summary-chart-box \{\s*height:\s*auto;\s*min-height:\s*315px/);
-  assert.match(css, /\.summary-legal-stage-card \.summary-chart-box \{\s*height:\s*auto;\s*min-height:\s*300px/);
-  assert.match(css, /\.summary-chart-card\.chart-phase-lg \.summary-chart-box \{[\s\S]*?flex:\s*1 1 auto;[\s\S]*?height:\s*auto/);
+  assert.match(css, /\.summary-dashboard-grid \.summary-chart-card \{[\s\S]*?height:\s*auto[\s\S]*?display:\s*flex/);
+  assert.match(css, /\.summary-sales-monthly-card \.summary-chart-box \{\s*flex-basis:\s*270px;\s*height:\s*270px;\s*max-height:\s*270px/);
+  assert.match(css, /\.summary-permits-card \.summary-chart-box \{\s*flex-basis:\s*315px;\s*height:\s*315px;\s*max-height:\s*315px/);
+  assert.match(css, /\.summary-legal-stage-card \.summary-chart-box \{\s*flex-basis:\s*300px;\s*height:\s*300px;\s*max-height:\s*300px/);
+  assert.match(css, /\.summary-chart-card\.chart-phase-lg \.summary-chart-box \{[\s\S]*?flex-basis:\s*280px;[\s\S]*?height:\s*280px/);
   assert.match(css, /#summaryFinancialKpis\.kpis-grid,[\s\S]*?#summaryLegalKpis\.kpis-grid[\s\S]*?justify-content:\s*center/);
   assert.match(js, /while \(year < endYear \|\| \(year === endYear && month <= endMonth\)\)/);
 });

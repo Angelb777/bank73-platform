@@ -9,6 +9,7 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'public', 'project.html'), 'utf8');
 const unified = fs.readFileSync(path.join(root, 'public', 'js', 'project-unified.js'), 'utf8');
 const unifiedCss = fs.readFileSync(path.join(root, 'public', 'css', 'project-unified.css'), 'utf8');
+const themeCss = fs.readFileSync(path.join(root, 'public', 'css', 'theme.css'), 'utf8');
 const project = fs.readFileSync(path.join(root, 'public', 'js', 'project.js'), 'utf8');
 const stagesService = fs.readFileSync(path.join(root, 'services', 'projectStages.js'), 'utf8');
 
@@ -67,6 +68,18 @@ test('el resumen reutiliza el avance global del cronograma y mantiene las minigr
   assert.match(unified, /id="unifiedTimelineAlertKpi"[^>]*><small>Avisos activos<\/small>/);
   assert.doesNotMatch(unified, /id="unifiedHeadlineKpis"[\s\S]*?<small>Avisos activos<\/small>[\s\S]*?<\/button>/);
   assert.match(unifiedCss, /\.unified-timeline-kpi\{[^}]*text-align:center/);
+});
+
+test('los graficos del resumen tienen una altura acotada para evitar bucles de redimensionado', () => {
+  const dashboardCharts = themeCss.slice(
+    themeCss.indexOf('#tab-resumen .summary-dashboard-grid .summary-chart-card {'),
+    themeCss.indexOf('#tab-resumen .summary-dashboard-grid .summary-chart-summary {')
+  );
+  assert.match(dashboardCharts, /summary-chart-card \{[\s\S]*?height:\s*auto/);
+  assert.doesNotMatch(dashboardCharts, /summary-chart-card \{[\s\S]*?height:\s*100%/);
+  assert.match(dashboardCharts, /summary-chart-box[\s\S]*?flex:\s*0 0 176px/);
+  assert.match(dashboardCharts, /summary-chart-box[\s\S]*?max-height:\s*176px/);
+  assert.match(html, /theme\.css\?v=ui-fixes-20261206-v2/);
 });
 
 test('el cronograma tiene superficies y texto especificos para modo oscuro', () => {

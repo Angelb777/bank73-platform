@@ -4292,7 +4292,7 @@ body.light-theme #cards .portfolio-card-summary-label {
 }
 
 #tab-resumen .summary-dashboard-grid .summary-chart-card {
-  height: 100%;
+  height: auto;
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -4306,46 +4306,53 @@ body.light-theme #cards .portfolio-card-summary-label {
 
 #tab-resumen .summary-dashboard-grid .summary-chart-box,
 #tab-resumen .summary-dashboard-grid .chart-card-sm .summary-chart-box {
-  flex: 1 1 auto;
-  height: auto;
-  min-height: 176px;
+  flex: 0 0 176px;
+  height: 176px;
+  min-height: 0;
+  max-height: 176px;
 }
 
 #tab-resumen .summary-dashboard-grid .summary-chart-card.chart-phase-lg .summary-chart-box {
-  flex: 1 1 auto;
-  height: auto;
-  min-height: 280px;
+  flex-basis: 280px;
+  height: 280px;
+  max-height: 280px;
 }
 
 #tab-resumen .summary-sales-monthly-card .summary-chart-box {
-  height: auto;
-  min-height: 270px;
+  flex-basis: 270px;
+  height: 270px;
+  max-height: 270px;
 }
 
 #tab-resumen .summary-cpp-bank-card .summary-chart-box,
 #tab-resumen .summary-coverage-card .summary-chart-box {
-  height: auto;
-  min-height: 245px;
+  flex-basis: 245px;
+  height: 245px;
+  max-height: 245px;
 }
 
 #tab-resumen .summary-permits-card .summary-chart-box {
-  height: auto;
-  min-height: 315px;
+  flex-basis: 315px;
+  height: 315px;
+  max-height: 315px;
 }
 
 #tab-resumen .summary-minutes-card .summary-chart-box {
-  height: auto;
-  min-height: 255px;
+  flex-basis: 255px;
+  height: 255px;
+  max-height: 255px;
 }
 
 #tab-resumen .summary-legal-stage-card .summary-chart-box {
-  height: auto;
-  min-height: 300px;
+  flex-basis: 300px;
+  height: 300px;
+  max-height: 300px;
 }
 
 #tab-resumen .summary-phase-duration-card .summary-chart-box {
-  height: auto;
-  min-height: 220px;
+  flex-basis: 220px;
+  height: 220px;
+  max-height: 220px;
 }
 
 #tab-resumen .summary-dashboard-grid .summary-chart-summary {
@@ -10357,7 +10364,12 @@ body:not(.light-theme) #tab-tecnico .technical-library-card{background:#0f172a}
 body:not(.light-theme) #tab-tecnico .technical-progress-ring::before{background:#0f172a}
 body:not(.light-theme) #tab-tecnico .technical-permit-card{background:#111827}
 body:not(.light-theme) #tab-tecnico .technical-permit-state{background:#0b1220}
+body:not(.light-theme) #tab-tecnico #technicalPermitTemplate{color:#f8fafc;border-color:#475569;background:#182238;color-scheme:dark}
+body:not(.light-theme) #tab-tecnico #technicalPermitTemplate option{color:#f8fafc;background:#111827}
 body:not(.light-theme) #tab-tecnico .technical-permit-detail-button{color:#7dd3fc;background:rgba(2,132,199,.18)}
+
+/* El detalle de un permiso se abre desde la ficha integral de etapa (z-index 12000). */
+body.project-unified-ready #modalBackdrop{z-index:26000}
 
 /* ===== Permisos compactos ===== */
 
