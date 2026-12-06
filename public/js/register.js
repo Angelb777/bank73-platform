@@ -144,6 +144,13 @@
     const termsAccepted = document.getElementById('termsAccepted')?.checked === true;
     const privacyAcknowledged = document.getElementById('privacyAcknowledged')?.checked === true;
 
+    if (!password || password.length < 12) {
+      if (msg) { msg.textContent = 'La contraseña debe tener al menos 12 caracteres.'; msg.style.color = 'salmon'; }
+      btn && btn.classList.remove('loading');
+      pwd?.focus();
+      return;
+    }
+
     // Validación mínima de rol (evita valores raros si tocan el DOM)
     if (!REQUESTABLE_ROLES.includes(roleReq)) {
       if (msg) { msg.textContent = 'Selecciona un rol válido.'; msg.style.color = 'salmon'; }

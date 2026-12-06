@@ -19,6 +19,7 @@ const { loadLegalBundle } = require('../services/legalDocuments');
 const router = express.Router();
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const isProd = process.env.NODE_ENV === 'production';
+const MIN_PASSWORD_LENGTH = 12;
 
 // ROLE-SEP: helper para firmar tokens incluyendo status
 function signToken(user) {
@@ -125,10 +126,11 @@ router.post('/login', async (req, res) => {
     });
 
     // Bootstrap admin opcional
-    if (process.env.ALLOW_ADMIN_BOOTSTRAP === '1') {
-      const admEmail = String(process.env.ADMIN_EMAIL || 'admin@trustforbanks.local').toLowerCase();
-      const admPass  = String(process.env.ADMIN_PASSWORD || 'admin123');
-      if (norm === admEmail && password === admPass) {
+    if (!isProd && process.env.ALLOW_ADMIN_BOOTSTRAP === '1') {
+      const admEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+      const admPass  = String(process.env.ADMIN_PASSWORD || '');
+      const bootstrapConfigured = admEmail && admPass.length >= MIN_PASSWORD_LENGTH;
+      if (bootstrapConfigured && norm === admEmail && password === admPass) {
         user = await User.findOneAndUpdate(
           { tenantKey, email: admEmail },         // <-- usa el mismo tenantKey
           {
@@ -238,6 +240,9 @@ router.post('/register', async (req, res) => {
     const { name, email, password, roleRequested } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ error: 'name, email y password son requeridos' });
+    }
+    if (String(password).length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` });
     }
 
     const legalBundle = loadLegalBundle();

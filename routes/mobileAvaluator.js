@@ -19,7 +19,7 @@ const ProjectFinance = require('../models/ProjectFinance');
 const AvaluationTemplate = require('../models/AvaluationTemplate');
 const inspectionReportContext = require('../services/inspectionReportContext');
 const { requireRole } = require('../middleware/rbac');
-const { fileFilterFor, handleMulterUpload } = require('../utils/uploadSecurity');
+const { fileFilterFor, handleMulterUpload, requireValidFileSignature } = require('../utils/uploadSecurity');
 
 const router = express.Router();
 const evidenceUploadDir = path.join(__dirname, '..', 'uploads', 'inspections');
@@ -1432,7 +1432,7 @@ router.get('/inspections/:inspectionId/evidence', async (req, res) => {
   }
 });
 
-router.post('/inspections/:inspectionId/evidence', evidenceUpload, async (req, res) => {
+router.post('/inspections/:inspectionId/evidence', evidenceUpload, requireValidFileSignature, async (req, res) => {
   let storedPath = null;
   try {
     if (!req.file) return res.status(400).json({ error: 'photo requerida.' });

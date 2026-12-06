@@ -28,7 +28,8 @@ const {
   MAX_EXCEL_IMPORT_FILE_SIZE,
   EXCEL_IMPORT_EXTENSIONS,
   fileFilterFor,
-  handleMulterUpload
+  handleMulterUpload,
+  requireValidFileSignature
 } = require('../utils/uploadSecurity');
 const router = express.Router();
 
@@ -1011,7 +1012,7 @@ router.get('/commercial-template', async (req, res) => {
 });
 
 // Publica una sola plantilla predeterminada para todos los proyectos del tenant.
-router.post('/commercial-template', commercialTemplateUpload, async (req, res) => {
+router.post('/commercial-template', commercialTemplateUpload, requireValidFileSignature, async (req, res) => {
   let newAbsolutePath = '';
   let templateSaved = false;
   try {
@@ -1061,7 +1062,7 @@ router.post('/commercial-template', commercialTemplateUpload, async (req, res) =
 });
 
 // Publica o reemplaza la plantilla Excel de Dato Unico de un proyecto.
-router.post('/projects/:id/commercial-template', commercialTemplateUpload, async (req, res) => {
+router.post('/projects/:id/commercial-template', commercialTemplateUpload, requireValidFileSignature, async (req, res) => {
   let newAbsolutePath = '';
   let templateSaved = false;
   try {

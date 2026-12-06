@@ -173,6 +173,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               autofillHints: const [AutofillHints.newPassword],
               decoration: InputDecoration(
                 labelText: 'Contraseña',
+                helperText: 'Mínimo 12 caracteres',
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
                   onPressed: () =>
@@ -184,9 +185,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                 ),
               ),
-              validator: (value) => value == null || value.isEmpty
-                  ? 'Introduce una contraseña.'
-                  : null,
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Introduce una contraseña.';
+                }
+                if (value.length < 12) {
+                  return 'Usa al menos 12 caracteres.';
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 14),
             TextFormField(

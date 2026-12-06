@@ -51,7 +51,9 @@ const {
   MAX_EXCEL_IMPORT_FILE_SIZE,
   MAX_DOCUMENT_FILE_SIZE,
   fileFilterFor,
-  handleMulterUpload
+  handleMulterUpload,
+  requireValidFileSignature,
+  requireValidUploadedSignatures
 } = require('../utils/uploadSecurity');
 
 const financeExcelUpload = handleMulterUpload(multer({
@@ -1582,7 +1584,7 @@ router.put('/projects/:projectId/finance/loan-lines', async (req, res) => {
   }
 });
 
-router.post('/projects/:projectId/finance/import', financeExcelUpload, async (req, res) => {
+router.post('/projects/:projectId/finance/import', financeExcelUpload, requireValidFileSignature, async (req, res) => {
   try {
     const role = String(req.user?.role || '').toLowerCase().trim();
     if (!req.file?.buffer) return res.status(400).json({ error: 'Selecciona un archivo Excel .xlsx.' });
@@ -2339,7 +2341,7 @@ router.get('/projects/:projectId/finance/avaluation-context', async (req, res) =
   }
 });
 
-router.post('/projects/:projectId/finance/external-inspections', externalInspectionUpload, async (req, res) => {
+router.post('/projects/:projectId/finance/external-inspections', externalInspectionUpload, requireValidUploadedSignatures, async (req, res) => {
   const uploadedPath = req.file?.path;
   let documentCreated = false;
   const rejectUpload = (status, error) => {

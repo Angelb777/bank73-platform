@@ -7056,7 +7056,8 @@ const {
   MAX_EXCEL_IMPORT_FILE_SIZE,
   EXCEL_IMPORT_EXTENSIONS,
   fileFilterFor,
-  handleMulterUpload
+  handleMulterUpload,
+  requireValidFileSignature
 } = require('../utils/uploadSecurity');
 
 const upload = multer({
@@ -7187,6 +7188,7 @@ router.post(
   '/import-dato-unico/preview',
   requireRole(...PROJECT_MEDIA_EDITOR_ROLES),
   uploadDatoUnicoFile,
+  requireValidFileSignature,
   async (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ error: 'Falta archivo (file)' });
@@ -7231,6 +7233,7 @@ router.post(
   requireRole(...PROJECT_EDITOR_ROLES),
   requireProjectAccess({ commercialOnlySales: false }),
   uploadDatoUnicoFile,
+  requireValidFileSignature,
   async (req, res) => {
     try {
       const { id } = req.params;

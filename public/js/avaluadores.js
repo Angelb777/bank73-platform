@@ -85,12 +85,18 @@
 
   document.getElementById('createAvaluadorForm')?.addEventListener('submit', async event => {
     event.preventDefault();
+    const temporaryPassword = document.getElementById('avaluadorPassword').value;
+    if (temporaryPassword.length < 12) {
+      setMessage('La contraseña temporal debe tener al menos 12 caracteres.', true);
+      document.getElementById('avaluadorPassword').focus();
+      return;
+    }
     setMessage('Creando avaluador…');
     try {
       await API.post('/api/bank/avaluadores', {
         name: document.getElementById('avaluadorName').value.trim(),
         email: document.getElementById('avaluadorEmail').value.trim(),
-        temporaryPassword: document.getElementById('avaluadorPassword').value
+        temporaryPassword
       });
       event.currentTarget.reset();
       await load();

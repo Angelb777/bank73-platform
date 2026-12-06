@@ -22,4 +22,5 @@ build
 
 uploads/
 temp/
+outputs/
 scripts/logs/

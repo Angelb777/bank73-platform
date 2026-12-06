@@ -196,8 +196,8 @@ router.post('/avaluadores', requireRole('bank'), async (req, res) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ error: 'Email invalido.' });
     }
-    if (password.length < 8) {
-      return res.status(400).json({ error: 'La password temporal debe tener al menos 8 caracteres.' });
+    if (password.length < 12) {
+      return res.status(400).json({ error: 'La password temporal debe tener al menos 12 caracteres.' });
     }
 
     const matchingUsers = await User.find({

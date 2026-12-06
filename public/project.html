@@ -3115,7 +3115,10 @@ body.light-theme .provider-exclusive {
     <form id="createAvaluadorForm" class="grid cols-2" style="margin-top:14px;">
       <label>Nombre<input id="avaluadorName" required maxlength="180" autocomplete="name"></label>
       <label>Email<input id="avaluadorEmail" required type="email" maxlength="254" autocomplete="email"></label>
-      <label>Contraseña temporal<input id="avaluadorPassword" required type="password" minlength="8" autocomplete="new-password"></label>
+      <label>Contraseña temporal
+        <input id="avaluadorPassword" required type="password" minlength="12" autocomplete="new-password" aria-describedby="avaluadorPasswordHelp" title="La contraseña temporal debe tener al menos 12 caracteres">
+        <span id="avaluadorPasswordHelp" class="small muted">Mínimo 12 caracteres.</span>
+      </label>
       <div class="row" style="align-items:end;"><button class="btn" type="submit">Crear / invitar</button></div>
     </form>
     <hr style="margin:20px 0;border:0;border-top:1px solid var(--stroke);">

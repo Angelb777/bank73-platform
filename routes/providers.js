@@ -4,6 +4,7 @@ const ProviderRequest = require('../models/ProviderRequest');
 const Project = require('../models/Project');
 const audit = require('../utils/audit');
 const { moduleEnabled } = require('../services/moduleSettings');
+const { requireProjectAccess } = require('../middleware/rbac');
 
 const router = express.Router();
 
@@ -27,8 +28,9 @@ function includesId(list, id) {
 
 function canRequestForProject(req, project) {
   const role = String(req.user?.role || '').toLowerCase().trim();
-  if (role === 'admin' || role === 'bank') return true;
+  if (role === 'admin') return true;
   if (!project || String(project.tenantKey || '') !== String(req.tenantKey || req.user?.tenantKey || '')) return false;
+  if (role === 'bank') return true;
   const uid = userId(req);
   const assignees = project.assignees || {};
   const pools = [
@@ -76,7 +78,7 @@ router.get('/module-settings', async (_req, res) => {
   }
 });
 
-router.post('/:providerId/requests', async (req, res) => {
+router.post('/:providerId/requests', requireProjectAccess({ commercialOnlySales: false }), async (req, res) => {
   try {
     if (!(await moduleEnabled('providers'))) {
       return res.status(403).json({ error: 'Módulo Proveedores desactivado' });
@@ -85,7 +87,7 @@ router.post('/:providerId/requests', async (req, res) => {
     if (!provider) return res.status(404).json({ error: 'Proveedor no encontrado' });
 
     const projectId = String(req.body?.projectId || '').trim();
-    const project = await Project.findById(projectId).lean();
+    const project = req.project || await Project.findOne({ _id: projectId, tenantKey: req.tenantKey }).lean();
     if (!project) return res.status(404).json({ error: 'Proyecto no encontrado' });
     if (!canRequestForProject(req, project)) return res.status(403).json({ error: 'Proyecto no autorizado' });
 

@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 const multer = require('multer');
 
 const MAX_DOCUMENT_FILE_SIZE = 50 * 1024 * 1024;
@@ -77,6 +78,71 @@ function isAllowedUpload(file, allowedExtensions = DOCUMENT_EXTENSIONS) {
   return Boolean(allowedMimes && allowedMimes.has(mimetype));
 }
 
+function startsWithBytes(buffer, bytes) {
+  return Buffer.isBuffer(buffer) &&
+    buffer.length >= bytes.length &&
+    bytes.every((value, index) => buffer[index] === value);
+}
+
+function hasAllowedFileSignature(file) {
+  const buffer = file?.buffer;
+  if (!Buffer.isBuffer(buffer)) return false;
+
+  const ext = normalizeExtension(file.originalname);
+  if (ext === '.pdf') return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+  if (ext === '.png') return startsWithBytes(buffer, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (ext === '.jpg' || ext === '.jpeg') return startsWithBytes(buffer, [0xff, 0xd8, 0xff]);
+  if (ext === '.doc' || ext === '.xls') {
+    return startsWithBytes(buffer, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  }
+  if (ext === '.docx' || ext === '.xlsx') {
+    return startsWithBytes(buffer, [0x50, 0x4b, 0x03, 0x04]) ||
+      startsWithBytes(buffer, [0x50, 0x4b, 0x05, 0x06]) ||
+      startsWithBytes(buffer, [0x50, 0x4b, 0x07, 0x08]);
+  }
+  return false;
+}
+
+function requireValidFileSignature(req, res, next) {
+  if (!req.file || hasAllowedFileSignature(req.file)) return next();
+  return res.status(400).json({ error: 'El contenido del archivo no coincide con su formato.' });
+}
+
+function uploadedFiles(req) {
+  if (req.file) return [req.file];
+  if (Array.isArray(req.files)) return req.files;
+  return Object.values(req.files || {}).flat().filter(Boolean);
+}
+
+async function requireValidUploadedSignatures(req, res, next) {
+  const files = uploadedFiles(req);
+  if (!files.length) return next();
+
+  try {
+    for (const file of files) {
+      if (!file.buffer && file.path) {
+        const handle = await fs.promises.open(file.path, 'r');
+        try {
+          const header = Buffer.alloc(16);
+          const { bytesRead } = await handle.read(header, 0, header.length, 0);
+          file.buffer = header.subarray(0, bytesRead);
+        } finally {
+          await handle.close();
+        }
+      }
+      if (!hasAllowedFileSignature(file)) {
+        await Promise.all(files.map(item => item.path ? fs.promises.unlink(item.path).catch(() => {}) : null));
+        return res.status(400).json({ error: 'El contenido del archivo no coincide con su formato.' });
+      }
+      if (file.path) delete file.buffer;
+    }
+    return next();
+  } catch (error) {
+    await Promise.all(files.map(item => item.path ? fs.promises.unlink(item.path).catch(() => {}) : null));
+    return next(error);
+  }
+}
+
 function fileFilterFor(allowedExtensions = DOCUMENT_EXTENSIONS) {
   return (req, file, cb) => {
     file.originalname = normalizeUploadFilename(file.originalname);
@@ -112,7 +178,10 @@ module.exports = {
   EXCEL_IMPORT_EXTENSIONS,
   DANGEROUS_EXTENSIONS,
   fileFilterFor,
+  hasAllowedFileSignature,
   handleMulterUpload,
+  requireValidFileSignature,
+  requireValidUploadedSignatures,
   normalizeExtension,
   normalizeUploadFilename
 };

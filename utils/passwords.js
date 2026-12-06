@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 
-const ITERATIONS = 120000;
+const ITERATIONS = 210000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const PREFIX = 'pbkdf2';

@@ -7,7 +7,8 @@ const {
   MAX_WORD_IMPORT_FILE_SIZE,
   WORD_IMPORT_EXTENSIONS,
   fileFilterFor,
-  handleMulterUpload
+  handleMulterUpload,
+  requireValidFileSignature
 } = require('../utils/uploadSecurity');
 
 const router = express.Router();
@@ -717,6 +718,7 @@ async function syncProjectKpisSafe(req, projectId) {
 router.post(
   '/preview/:unitId',
   uploadWordFile,
+  requireValidFileSignature,
   attachProjectByUnitId,
   requireProjectAccess({ promoterCanEditAssigned: true }),
   async (req, res) => {

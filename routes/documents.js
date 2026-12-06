@@ -26,7 +26,8 @@ const { FULL_ACCESS_ROLES, PROJECT_EDITOR_ROLES } = require('../utils/roles');
 const {
   MAX_DOCUMENT_FILE_SIZE,
   fileFilterFor,
-  handleMulterUpload
+  handleMulterUpload,
+  requireValidUploadedSignatures
 } = require('../utils/uploadSecurity');
 
 const router = express.Router();
@@ -753,6 +754,7 @@ router.delete(
 router.post(
   '/upload',
   multiUpload,
+  requireValidUploadedSignatures,
   attachProjectIdParam,
   requireRole(
     'admin',
