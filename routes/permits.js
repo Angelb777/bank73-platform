@@ -5,6 +5,8 @@ const express = require('express');
 const PermitTemplate = require('../models/PermitTemplate');
 const ProjectPermit  = require('../models/ProjectPermit');
 const Project        = require('../models/Project');
+const CommercialFolder = require('../models/CommercialFolder');
+const Document       = require('../models/Document');
 const { requireRole, requireProjectAccess } = require('../middleware/rbac');
 
 const router = express.Router();
@@ -207,6 +209,15 @@ router.post(
     const { templateId } = req.body || {};
     if (!templateId) return res.status(400).json({ error: 'templateId_required' });
 
+    let stageId = String(req.body?.stageId || '').trim();
+    if (!stageId) {
+      const stages = await CommercialFolder.find({ tenantKey, projectId: req.params.projectId }).select('_id').lean();
+      if (stages.length === 1) stageId = String(stages[0]._id);
+    }
+    if (!stageId) return res.status(400).json({ error: 'stageId_required' });
+    const stage = await CommercialFolder.findOne({ _id: stageId, tenantKey, projectId: req.params.projectId }).select('_id name').lean();
+    if (!stage) return res.status(404).json({ error: 'stage_not_found' });
+
     // 3) Plantilla del MISMO tenant
     const tpl = await PermitTemplate.findOne({ _id: templateId, tenantKey }).lean();
     if (!tpl) return res.status(404).json({ error: 'template_not_found' });
@@ -219,6 +230,7 @@ router.post(
 
     // 4) Mapeo limpio de items de plantilla
     const mapped = (tpl.items || []).map(i => ({
+      stageId:      stage._id,
       code:         i.code,
       title:        i.title,
       institution:  i.institution || '',
@@ -246,16 +258,28 @@ router.post(
     }
 
     // 6) Ya hay permisos → FUSIONAR (append por code sin duplicar)
-    const byCode = new Map(existing.items.map(i => [i.code, i]));
+    const byStageAndCode = new Map(existing.items
+      .filter(item => item.stageId)
+      .map(item => [`${String(item.stageId)}:${item.code}`, item]));
+    const legacyByCode = new Map(existing.items
+      .filter(item => !item.stageId)
+      .map(item => [item.code, item]));
 
     let added = 0, updated = 0;
+    const adoptedLegacyCodes = [];
     for (const ni of mapped) {
-      const cur = byCode.get(ni.code);
+      // La primera aplicación a una etapa adopta el permiso global heredado,
+      // conservando su estado, fechas y documentos. Las siguientes etapas
+      // reciben copias independientes de la misma definición.
+      const key = `${String(stage._id)}:${ni.code}`;
+      const cur = byStageAndCode.get(key) || legacyByCode.get(ni.code);
       if (!cur) {
         existing.items.push(ni);
-        byCode.set(ni.code, ni);
+        byStageAndCode.set(key, ni);
         added++;
       } else {
+        const adoptedLegacy = !cur.stageId;
+        cur.stageId      = stage._id;
         // 🔧 Si quieres refrescar datos de los existentes (sin tocar status/fechas):
         cur.title        = ni.title;
         cur.institution  = ni.institution;
@@ -264,6 +288,9 @@ router.post(
         cur.observations = ni.observations;
         cur.slaDays      = ni.slaDays;
         cur.dependencies = ni.dependencies;
+        byStageAndCode.set(key, cur);
+        legacyByCode.delete(ni.code);
+        if (adoptedLegacy) adoptedLegacyCodes.push(ni.code);
         updated++;
       }
     }
@@ -272,11 +299,19 @@ router.post(
     existing.templateVersion = tpl.version || existing.templateVersion || 1;
 
     await existing.save();
+    if (adoptedLegacyCodes.length) {
+      await Document.updateMany({
+        tenantKey,
+        projectId: req.params.projectId,
+        permitCode: { $in: adoptedLegacyCodes },
+        $or: [{ permitStageId: { $exists: false } }, { permitStageId: null }]
+      }, { $set: { permitStageId: stage._id } });
+    }
     const fresh = await ProjectPermit.findById(existing._id).lean();
 
     return res.status(200).json({
       ...fresh,
-      _mergeInfo: { added, updated, templateApplied: tpl.name }
+      _mergeInfo: { added, updated, templateApplied: tpl.name, stageId: String(stage._id), stageName: stage.name }
     });
   } catch (err) {
     console.error('[permits:init] error', err);
@@ -338,6 +373,7 @@ router.patch(
       }
 
       const { projectId, code } = req.params;
+      const stageId = String(req.body?.stageId || req.query?.stageId || '').trim();
 
       // 🛡️ Validar que el proyecto pertenece al tenant
       const proj = await Project.findById(projectId).select('tenantKey').lean();
@@ -350,7 +386,9 @@ router.patch(
       const pp = await ProjectPermit.findOne({ tenantKey, projectId });
       if (!pp) return res.status(404).json({ error: 'not_initialized' });
 
-      const item = pp.items.find(i => i.code === code);
+      const matches = pp.items.filter(i => i.code === code && (!stageId || String(i.stageId || '') === stageId));
+      if (!stageId && matches.length > 1) return res.status(400).json({ error: 'stageId_required' });
+      const item = matches[0];
       if (!item) return res.status(404).json({ error: 'item_not_found' });
 
       // Campos permitidos desde UI

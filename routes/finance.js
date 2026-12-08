@@ -88,7 +88,10 @@ async function loadTenantProject(req, res) {
     return null;
   }
 
-  const tenantKey = getTenantKey(req);
+  const authorizedProjectTenant = String(req.project?._id || '') === String(projectId)
+    ? req.project?.tenantKey
+    : null;
+  const tenantKey = authorizedProjectTenant || getTenantKey(req);
   if (!tenantKey) {
     res.status(403).json({ error: 'Falta tenantKey' });
     return null;
@@ -2025,7 +2028,8 @@ router.patch('/projects/:projectId/finance/loan-lines/:lineId/entries/:entryId/s
 
     const role = String(req.user?.role || '').toLowerCase().trim();
     const action = String(req.body?.action || '').toLowerCase().trim();
-    if (!PROJECT_EDITOR_ROLES.includes(role)) return res.status(403).json({ error: 'No tienes permisos para modificar este desembolso.' });
+    const bankDecision = role === 'bank' && ['return', 'disburse'].includes(action);
+    if (!PROJECT_EDITOR_ROLES.includes(role) && !bankDecision) return res.status(403).json({ error: 'No tienes permisos para modificar este desembolso.' });
     if (!['request', 'contribute', 'return', 'disburse', 'acknowledge_return'].includes(action)) return res.status(400).json({ error: 'Acción de desembolso no válida.' });
 
     const project = await loadTenantProject(req, res);

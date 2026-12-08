@@ -8,6 +8,7 @@ const Project = require('../models/Project');
 const ProjectFinance = require('../models/ProjectFinance');
 const Document = require('../models/Document');
 const FundingInterest = require('../models/FundingInterest');
+const ProjectPermit = require('../models/ProjectPermit');
 const { requireProjectAccess } = require('../middleware/rbac');
 const audit = require('../utils/audit');
 const requirePin = require('../utils/requirePin');
@@ -229,6 +230,7 @@ router.delete('/:id', attachProjectFromFolder, requireProjectAccess({ promoterCa
   }
 
   const documentFilters = [];
+  documentFilters.push({ permitStageId: folder._id });
   if (cascade.removedPhaseIds.length) documentFilters.push({ financePhaseId: { $in: cascade.removedPhaseIds } });
   if (cascade.removedRequirementIds.length) documentFilters.push({ requirementId: { $in: cascade.removedRequirementIds } });
   if (cascade.removedRequestDocumentIds.length) documentFilters.push({ _id: { $in: cascade.removedRequestDocumentIds } });
@@ -256,6 +258,15 @@ router.delete('/:id', attachProjectFromFolder, requireProjectAccess({ promoterCa
     { $set: { folderId: null, folderOrder: 0 } }
   );
 
+  const permits = await ProjectPermit.findOne({ tenantKey: req.tenantKey, projectId: folder.projectId });
+  let removedPermits = 0;
+  if (permits) {
+    const before = permits.items.length;
+    permits.items = permits.items.filter(item => String(item.stageId || '') !== String(folderId));
+    removedPermits = before - permits.items.length;
+    if (removedPermits) await permits.save();
+  }
+
   await CommercialFolder.deleteOne({ _id: folderId, tenantKey: req.tenantKey });
 
   const summary = {
@@ -264,6 +275,7 @@ router.delete('/:id', attachProjectFromFolder, requireProjectAccess({ promoterCa
     loanEntries: cascade.removedLoanEntries,
     allocations: cascade.removedAllocations,
     documents: removedDocuments,
+    permits: removedPermits,
     unitsUnassigned: unitsResult.modifiedCount ?? unitsResult.nModified ?? 0
   };
   await audit(req, 'project.stage_deleted', {

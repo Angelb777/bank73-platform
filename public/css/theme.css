@@ -6263,6 +6263,17 @@ body.light-theme #tab-tecnico .commercial-folder-head .folder-actions { color:#6
   cursor: default;
 }
 
+body:not(.light-theme) #tab-finanzas .finance-loan-table select {
+  color: #f8fafc;
+  background: #182238;
+  color-scheme: dark;
+}
+
+body:not(.light-theme) #tab-finanzas .finance-loan-table select option {
+  color: #f8fafc;
+  background: #111827;
+}
+
 #tab-finanzas .finance-readonly-table {
   min-width: 760px;
 }
@@ -10366,6 +10377,8 @@ body:not(.light-theme) #tab-tecnico .technical-permit-card{background:#111827}
 body:not(.light-theme) #tab-tecnico .technical-permit-state{background:#0b1220}
 body:not(.light-theme) #tab-tecnico #technicalPermitTemplate{color:#f8fafc;border-color:#475569;background:#182238;color-scheme:dark}
 body:not(.light-theme) #tab-tecnico #technicalPermitTemplate option{color:#f8fafc;background:#111827}
+body:not(.light-theme) #tab-tecnico #technicalPermitStage{color:#f8fafc;border-color:#475569;background:#182238;color-scheme:dark}
+body:not(.light-theme) #tab-tecnico #technicalPermitStage option{color:#f8fafc;background:#111827}
 body:not(.light-theme) #tab-tecnico .technical-permit-detail-button{color:#7dd3fc;background:rgba(2,132,199,.18)}
 
 /* El detalle de un permiso se abre desde la ficha integral de etapa (z-index 12000). */

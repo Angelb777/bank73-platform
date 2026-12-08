@@ -79,7 +79,7 @@ test('los graficos del resumen tienen una altura acotada para evitar bucles de r
   assert.doesNotMatch(dashboardCharts, /summary-chart-card \{[\s\S]*?height:\s*100%/);
   assert.match(dashboardCharts, /summary-chart-box[\s\S]*?flex:\s*0 0 176px/);
   assert.match(dashboardCharts, /summary-chart-box[\s\S]*?max-height:\s*176px/);
-  assert.match(html, /theme\.css\?v=ui-fixes-20261206-v2/);
+  assert.match(html, /theme\.css\?v=ui-fixes-20261207-v3/);
 });
 
 test('el cronograma tiene superficies y texto especificos para modo oscuro', () => {
@@ -255,6 +255,11 @@ test('finanzas, requisitos y técnico quedan vinculados a la etapa seleccionada'
   assert.match(project, /technicalWorkspace\.stageFilter = normalizedStageId/);
   assert.match(project, /String\(unit\.folderId \|\| ''\) === String\(technicalWorkspace\.stageFilter\)/);
   assert.match(project, /\['finance', 'requirements'\]\.includes\(type\) && !FINANCE/);
+});
+
+test('los selectores financieros son legibles en modo oscuro dentro de la ficha de etapa', () => {
+  assert.match(themeCss, /body:not\(\.light-theme\) #tab-finanzas \.finance-loan-table select \{[\s\S]*?color:\s*#f8fafc;[\s\S]*?background:\s*#182238;[\s\S]*?color-scheme:\s*dark/);
+  assert.match(themeCss, /body:not\(\.light-theme\) #tab-finanzas \.finance-loan-table select option \{[\s\S]*?color:\s*#f8fafc;[\s\S]*?background:\s*#111827/);
 });
 
 test('roles y semáforo usan una fila compacta y controles por icono', () => {

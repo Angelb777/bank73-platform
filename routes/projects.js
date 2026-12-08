@@ -2074,6 +2074,82 @@ router.get('/:id/technical-unit-progress/:unitId', requireProjectAccess(), async
   }
 });
 
+router.put('/:id/technical-unit-progress/batch', requireProjectAccess(), async (req, res) => {
+  try {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (![...PROJECT_EDITOR_ROLES, 'tecnico'].includes(role)) {
+      return res.status(403).json({ error: 'No tienes permiso para actualizar el avance de las unidades.' });
+    }
+    const unitIds = [...new Set((Array.isArray(req.body?.unitIds) ? req.body.unitIds : []).map(String))]
+      .filter(value => mongoose.isValidObjectId(value));
+    if (!unitIds.length || unitIds.length > 500) return res.status(400).json({ error: 'Selecciona entre 1 y 500 unidades.' });
+    const hasProgress = req.body?.progressPercent !== undefined && req.body?.progressPercent !== '';
+    const hasStatus = String(req.body?.constructionStatus || '').trim() !== '';
+    if (hasProgress === hasStatus) return res.status(400).json({ error: 'Indica el avance o la fase de obra, pero no ambos.' });
+    const targetProgress = hasProgress
+      ? Math.min(100, Math.max(0, Number(req.body.progressPercent)))
+      : constructionStatusTarget(req.body.constructionStatus);
+    if (!Number.isFinite(targetProgress)) return res.status(400).json({ error: 'El avance debe estar entre 0 y 100.' });
+
+    const projectTenantKey = req.project?.tenantKey || req.tenantKey;
+    const [project, units, storedRows] = await Promise.all([
+      Project.findOne({ _id: req.params.id, tenantKey: projectTenantKey }).select('projectType').lean(),
+      Unit.find({ _id: { $in: unitIds }, projectId: req.params.id, tenantKey: projectTenantKey, deletedAt: null }).select('_id').lean(),
+      UnitTechnicalProgress.find({ tenantKey: projectTenantKey, projectId: req.params.id, unitId: { $in: unitIds } }).lean()
+    ]);
+    if (!project) return res.status(404).json({ error: 'Proyecto no encontrado' });
+    if (units.length !== unitIds.length) return res.status(400).json({ error: 'Alguna unidad no pertenece al proyecto.' });
+    const storedByUnit = new Map(storedRows.map(item => [String(item.unitId), item]));
+    const updatedBy = req.user?.userId || req.user?._id || null;
+    const updatedByLabel = String(req.user?.name || req.user?.email || '').trim().slice(0, 200);
+    const progressWrites = [];
+    const ventaWrites = [];
+    const constructionStatus = constructionStatusFromProgress(targetProgress);
+    for (const unit of units) {
+      const stored = storedByUnit.get(String(unit._id));
+      const submitted = Array.isArray(stored?.activities)
+        ? stored.activities.map(activity => ({ ...activity, progressPercent: targetProgress }))
+        : null;
+      const normalized = normalizeUnitTechnicalProgress({
+        projectType: project.projectType,
+        stored,
+        submitted,
+        initialProgress: targetProgress
+      });
+      progressWrites.push({
+        updateOne: {
+          filter: { tenantKey: projectTenantKey, projectId: req.params.id, unitId: unit._id },
+          update: { $set: { ...normalized, updatedBy, updatedByLabel } },
+          upsert: true
+        }
+      });
+      ventaWrites.push({
+        updateOne: {
+          filter: { tenantKey: projectTenantKey, projectId: req.params.id, unitId: unit._id, deletedAt: null },
+          update: { $set: {
+            avanceConstruccionPct: normalized.progressPercent,
+            estatusConstruccion: constructionStatus,
+            enConstruccion: normalized.progressPercent > 0 && normalized.progressPercent < 100
+          } },
+          upsert: true
+        }
+      });
+    }
+    await Promise.all([
+      UnitTechnicalProgress.bulkWrite(progressWrites),
+      Venta.bulkWrite(ventaWrites)
+    ]);
+    await audit(req, 'project.technical_unit_progress.batch_updated', {
+      targetType: 'project', targetId: req.params.id, projectId: req.params.id,
+      status: 'info', message: 'Avance técnico actualizado por lote',
+      metadata: { units: units.length, progressPercent: targetProgress, constructionStatus }
+    });
+    return res.json({ ok: true, units: units.length, progressPercent: targetProgress, constructionStatus });
+  } catch (error) {
+    return res.status(error?.name === 'ValidationError' ? 400 : 500).json({ error: error.message || 'No se pudo guardar el avance técnico por lote.' });
+  }
+});
+
 router.put('/:id/technical-unit-progress/:unitId', requireProjectAccess(), async (req, res) => {
   try {
     const role = String(req.user?.role || '').toLowerCase();

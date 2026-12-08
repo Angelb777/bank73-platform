@@ -23,7 +23,7 @@ test('changing a technical permit refreshes the Summary permit chart from the sa
     'async function technicalPermitDocuments'
   );
 
-  assert.match(updateFlow, /apiPermitsPatchItem\(code, \{ status \}\)/);
+  assert.match(updateFlow, /apiPermitsPatchItem\(code, \{ status \}, String\(item\.stageId \|\| stageId \|\| ''\)\)/);
   assert.match(updateFlow, /__permits = fresh/);
   assert.match(updateFlow, /updatePermitsByInstitutionChart\(\)/);
   assert.match(updateFlow, /markProjectDataChanged\(\{ refreshSummary:true \}\)/);
@@ -62,8 +62,8 @@ test('the permit detail opens above the integral stage popup', () => {
   const renderFlow = sourceBetween('function renderTechnicalPermits', 'function technicalUnitMatchesFilters');
   const detailFlow = sourceBetween('function openTechnicalPermitDetail', 'function technicalRecommendedTemplate');
   assert.match(renderFlow, /js-technical-permit-detail/);
-  assert.match(projectJs, /if \(button\) openTechnicalPermitDetail\(button\.dataset\.code\)/);
+  assert.match(projectJs, /if \(button\) openTechnicalPermitDetail\(button\.dataset\.code, button\.dataset\.stageId\)/);
   assert.match(detailFlow, /openModal\(item\.title \|\| item\.code/);
   assert.match(themeCss, /body\.project-unified-ready #modalBackdrop\{z-index:26000\}/);
-  assert.match(projectHtml, /theme\.css\?v=ui-fixes-20261206-v2/);
+  assert.match(projectHtml, /theme\.css\?v=ui-fixes-20261207-v3/);
 });

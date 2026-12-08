@@ -18,6 +18,7 @@ const ProjectChecklist = require('../models/ProjectChecklist');
 const ProjectFinance = require('../models/ProjectFinance');
 const Unit = require('../models/Unit');
 const UnitDocFolder = require('../models/UnitDocFolder');
+const CommercialFolder = require('../models/CommercialFolder');
 const User = require('../models/User');
 const ProjectDocFolderPermission = require('../models/ProjectDocFolderPermission');
 const { PROJECT_DOC_FOLDERS } = ProjectDocFolderPermission;
@@ -381,6 +382,12 @@ async function buildDocsQuery(req) {
 
   const permitCode = (req.query.permitCode || '').trim();
   if (permitCode) and.push({ permitCode });
+  const permitStageIdRaw = String(req.query.permitStageId || '').trim();
+  if (permitStageIdRaw) {
+    const permitStageId = safeOid(permitStageIdRaw);
+    if (permitStageId) and.push({ permitStageId });
+    else and.push({ _id: { $exists: false } });
+  }
 
   if (req.query.unitId) {
     const uid = safeOid(String(req.query.unitId));
@@ -783,6 +790,7 @@ router.post(
 
       const permitCode = (req.body?.permitCode || req.query?.permitCode || '').trim() || undefined;
       const permitTitle = (req.body?.permitTitle || req.query?.permitTitle || '').trim() || undefined;
+      const permitStageIdRaw = req.body?.permitStageId || req.query?.permitStageId || null;
 
       const replacesRaw = (req.body?.replaces || req.query?.replaces || '').toString().trim();
       const replacesOid = replacesRaw ? safeOid(replacesRaw) : null;
@@ -810,6 +818,7 @@ router.post(
 
       let requirementOid = null;
       let financePhaseOid = null;
+      let permitStageOid = null;
       if (requirementIdRaw) {
         requirementOid = safeOid(String(requirementIdRaw));
         financePhaseOid = safeOid(String(financePhaseIdRaw));
@@ -820,6 +829,12 @@ router.post(
           phases: { $elemMatch: { _id: financePhaseOid, 'requirements._id': requirementOid } }
         }).select('_id').lean();
         if (!finance) return res.status(404).json({ error: 'finance_requirement_not_found' });
+      }
+      if (permitStageIdRaw) {
+        permitStageOid = safeOid(String(permitStageIdRaw));
+        if (!permitStageOid) return res.status(400).json({ error: 'permitStageId inválido' });
+        const stageExists = await CommercialFolder.exists({ _id: permitStageOid, projectId: projectOid, tenantKey });
+        if (!stageExists) return res.status(404).json({ error: 'permit_stage_not_found' });
       }
 
       let expiry = null;
@@ -997,6 +1012,7 @@ router.post(
 
           permitCode,
           permitTitle,
+          permitStageId: permitStageOid || undefined,
 
           checklistId: checklistId ? new mongoose.Types.ObjectId(checklistId) : undefined,
           requirementId: requirementOid || undefined,

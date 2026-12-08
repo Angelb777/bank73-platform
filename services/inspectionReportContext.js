@@ -155,6 +155,7 @@ function documentDto(document) {
     createdAt: document.createdAt || null,
     requirementId: id(document.requirementId),
     financePhaseId: id(document.financePhaseId),
+    permitStageId: id(document.permitStageId),
     permitCode: String(document.permitCode || '')
   };
 }
@@ -228,8 +229,10 @@ async function buildBaseSnapshot({ scope, inspectionDate = new Date(), excludeIn
   const programEnd = programEndDates.length ? new Date(Math.max(...programEndDates.map(value => value.getTime()))) : null;
   const programDurationDays = programStart && programEnd ? Math.max(0, Math.round((programEnd - programStart) / 86400000)) : null;
   const unassignedUnits = units.filter(unit => !unit.folderId);
+  const folderNameById = new Map(folders.map(folder => [id(folder._id), String(folder.name || '')]));
   const permitItems = permitRecords.flatMap(record => (record.items || []).map(item => ({
     id: id(item._id), code: String(item.code || ''), title: String(item.title || ''), institution: String(item.institution || ''),
+    stageId: id(item.stageId), stageName: folderNameById.get(id(item.stageId)) || '',
     type: String(item.type || ''), status: String(item.status || ''), dueDate: item.dueDate || null,
     submittedAt: item.submittedAt || null, resolvedAt: item.resolvedAt || null, notes: String(item.notes || ''),
     updatedAt: item.updatedAt || record.updatedAt, createdAt: item.createdAt || record.createdAt

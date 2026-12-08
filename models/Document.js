@@ -45,6 +45,7 @@ const documentSchema = new mongoose.Schema({
   subfolder: { type: String, trim: true, default: '' },
 
   // ✅ Permisos / Trámites
+  permitStageId: { type: mongoose.Schema.Types.ObjectId, ref: 'CommercialFolder', index: true },
   permitCode: { type: String, index: true },
   permitTitle: { type: String },
 
@@ -129,6 +130,7 @@ documentSchema.index({ tenantKey: 1, requirementId: 1, createdAt: -1 });
 documentSchema.index({ tenantKey: 1, unitId: 1, createdAt: -1 });
 documentSchema.index({ tenantKey: 1, visibleToRoles: 1 });
 documentSchema.index({ tenantKey: 1, category: 1, baTag: 1, createdAt: -1 });
+documentSchema.index({ tenantKey: 1, projectId: 1, permitStageId: 1, permitCode: 1, createdAt: -1 });
 
 // ✅ Documentos por unidad + departamento + subcarpeta
 documentSchema.index({

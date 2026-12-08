@@ -958,13 +958,13 @@ async function apiPermitsGetTemplates() {
   }
 }
 
-async function apiPermitsInit(templateId) {
+async function apiPermitsInit(templateId, stageId = '') {
   const headers = { 'Content-Type': 'application/json', ...tenantHeaders(), ...authHeaders() };
 
   const res = await fetch(`/api/permits/projects/${id}/init`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ templateId })
+    body: JSON.stringify({ templateId, stageId: stageId || undefined })
   });
   if (!res.ok) {
     const txt = await res.text().catch(()=> '');
@@ -974,14 +974,15 @@ async function apiPermitsInit(templateId) {
 }
 
 
-async function apiPermitsPatchItem(code, payload) {
+async function apiPermitsPatchItem(code, payload, stageId = '') {
+  const body = { ...payload, ...(stageId ? { stageId } : {}) };
   try {
-    return await withTimeout(API.patch(`/api/permits/projects/${id}/items/${encodeURIComponent(code)}`, payload), 1000);
+    return await withTimeout(API.patch(`/api/permits/projects/${id}/items/${encodeURIComponent(code)}`, body), 1000);
   } catch (_) {
     const res = await fetch(`/api/permits/projects/${id}/items/${encodeURIComponent(code)}`, {
   method: 'PATCH',
   headers: { 'Content-Type': 'application/json', ...tenantHeaders(), ...authHeaders() },
-  body: JSON.stringify(payload)
+  body: JSON.stringify(body)
 });
 
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -17791,7 +17792,8 @@ const technicalWorkspace = {
   commonAreaChangeVersion: 0,
   selected: new Set(),
   permitFilter: 'all',
-  stageFilter: ''
+  stageFilter: '',
+  permitStageFilter: ''
 };
 window.__technicalWorkspace = technicalWorkspace;
 
@@ -18041,7 +18043,7 @@ function renderTechnicalKpis() {
   const scopedUnits = technicalWorkspace.stageFilter
     ? technicalWorkspace.units.filter(unit => String(unit.folderId || '') === String(technicalWorkspace.stageFilter))
     : technicalWorkspace.units;
-  const permits = technicalWorkspace.permits?.items || [];
+  const permits = technicalPermitItemsForStage();
   const activePermits = permits.filter(item => technicalPermitEffectiveStatus(item) !== 'waived');
   const approved = activePermits.filter(item => technicalPermitEffectiveStatus(item) === 'approved').length;
   const progress = activePermits.length ? Math.round(approved / activePermits.length * 100) : 0;
@@ -18069,9 +18071,14 @@ function renderTechnicalKpis() {
   ].join('');
 }
 
-function technicalAggregatedPermitSummary(kind) {
-  const scopedUnits = technicalWorkspace.stageFilter
-    ? technicalWorkspace.units.filter(unit => String(unit.folderId || '') === String(technicalWorkspace.stageFilter))
+function technicalPermitItemsForStage(stageId = technicalWorkspace.stageFilter || technicalWorkspace.permitStageFilter) {
+  const items = technicalWorkspace.permits?.items || [];
+  return stageId ? items.filter(item => String(item.stageId || '') === String(stageId)) : items;
+}
+
+function technicalAggregatedPermitSummary(kind, stageId = technicalWorkspace.stageFilter || technicalWorkspace.permitStageFilter) {
+  const scopedUnits = stageId
+    ? technicalWorkspace.units.filter(unit => String(unit.folderId || '') === String(stageId))
     : technicalWorkspace.units;
   const rows = scopedUnits.map(unit => {
     const venta = technicalWorkspace.ventas.get(String(unit._id)) || {};
@@ -18092,8 +18099,9 @@ function technicalAggregatedPermitSummary(kind) {
 }
 
 function technicalPermitAggregate(item) {
-  if (isConstructionPermit(item)) return technicalAggregatedPermitSummary('construction');
-  if (isOccupationPermit(item)) return technicalAggregatedPermitSummary('occupation');
+  const stageId = String(item?.stageId || technicalWorkspace.stageFilter || '');
+  if (isConstructionPermit(item)) return technicalAggregatedPermitSummary('construction', stageId);
+  if (isOccupationPermit(item)) return technicalAggregatedPermitSummary('occupation', stageId);
   return null;
 }
 
@@ -18119,10 +18127,10 @@ function technicalPermitCanAdvance(status, dependencies) {
     || dependencies.every(dependency => dependency.approved);
 }
 
-async function technicalUpdatePermitStatus(code, status, select) {
-  const item = (technicalWorkspace.permits?.items || []).find(current => current.code === code);
+async function technicalUpdatePermitStatus(code, status, select, stageId = '') {
+  const item = (technicalWorkspace.permits?.items || []).find(current => current.code === code && (!stageId || String(current.stageId || '') === String(stageId)));
   if (!item) return;
-  const dependencies = technicalPermitDependencies(item, buildIndexByCode(technicalWorkspace.permits.items));
+  const dependencies = technicalPermitDependencies(item, buildIndexByCode(technicalPermitItemsForStage(item.stageId || stageId)));
   if (!technicalPermitCanAdvance(status, dependencies)) {
     const pending = dependencies.filter(dependency => !dependency.approved).map(dependency => dependency.title);
     alert(`Antes de avanzar este trámite debes aprobar:\n• ${pending.join('\n• ')}`);
@@ -18133,7 +18141,7 @@ async function technicalUpdatePermitStatus(code, status, select) {
   select.disabled = true;
   select.closest('.technical-permit-card')?.classList.add('is-saving');
   try {
-    const fresh = await apiPermitsPatchItem(code, { status });
+    const fresh = await apiPermitsPatchItem(code, { status }, String(item.stageId || stageId || ''));
     technicalWorkspace.permits = fresh;
     __permits = fresh;
     renderTechnicalPermits();
@@ -18150,11 +18158,12 @@ async function technicalUpdatePermitStatus(code, status, select) {
   }
 }
 
-async function technicalPermitDocuments(code, host) {
+async function technicalPermitDocuments(code, host, stageId = '') {
   if (!host) return;
   host.innerHTML = '<div class="technical-detail-empty">Cargando documentos…</div>';
   try {
-    let response = await fetch(`/api/documents?projectId=${id}&category=permits&permitCode=${encodeURIComponent(code)}&ts=${Date.now()}`, { headers:{ ...authHeaders(), ...tenantHeaders() } });
+    const stageQuery = stageId ? `&permitStageId=${encodeURIComponent(stageId)}` : '';
+    let response = await fetch(`/api/documents?projectId=${id}&category=permits&permitCode=${encodeURIComponent(code)}${stageQuery}&ts=${Date.now()}`, { headers:{ ...authHeaders(), ...tenantHeaders() } });
     let documents = response.ok ? await response.json() : [];
     if (!response.ok) {
       response = await fetch(`/api/documents?projectId=${id}&category=permits&ts=${Date.now()}`, { headers:{ ...authHeaders(), ...tenantHeaders() } });
@@ -18174,7 +18183,7 @@ async function technicalPermitDocuments(code, host) {
   }
 }
 
-function technicalUploadPermitDocuments(code) {
+function technicalUploadPermitDocuments(code, stageId = '') {
   const picker = document.createElement('input');
   picker.type = 'file';
   picker.multiple = true;
@@ -18188,12 +18197,13 @@ function technicalUploadPermitDocuments(code) {
     formData.append('projectId', id);
     formData.append('category', 'permits');
     formData.append('permitCode', code);
+    if (stageId) formData.append('permitStageId', stageId);
     if (expiryDate) formData.append('expiryDate', expiryDate);
     try {
       const response = await fetch('/api/documents/upload', { method:'POST', body:formData, headers:{ ...authHeaders(), ...tenantHeaders() }, credentials:'include' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || result.error || `HTTP ${response.status}`);
-      await technicalPermitDocuments(code, document.getElementById('technicalPermitDetailDocuments'));
+      await technicalPermitDocuments(code, document.getElementById('technicalPermitDetailDocuments'), stageId);
       await loadTechnicalWorkspace({ force:true, preserveSelection:true });
       invalidateProjectDocsCache?.();
       await markProjectDataChanged();
@@ -18204,10 +18214,10 @@ function technicalUploadPermitDocuments(code) {
   picker.click();
 }
 
-function openTechnicalPermitDetail(code) {
-  const item = (technicalWorkspace.permits?.items || []).find(current => current.code === code);
+function openTechnicalPermitDetail(code, stageId = '') {
+  const item = (technicalWorkspace.permits?.items || []).find(current => current.code === code && (!stageId || String(current.stageId || '') === String(stageId)));
   if (!item) return;
-  const index = buildIndexByCode(technicalWorkspace.permits.items);
+  const index = buildIndexByCode(technicalPermitItemsForStage(item.stageId || stageId));
   const dependencies = technicalPermitDependencies(item, index);
   const aggregate = technicalPermitAggregate(item);
   const status = technicalPermitEffectiveStatus(item);
@@ -18224,8 +18234,9 @@ function openTechnicalPermitDetail(code) {
       ${unitHtml}
       <section class="technical-detail-section"><div class="technical-detail-section-head"><h4>Documentos</h4><button id="technicalPermitDetailUpload" class="btn btn-ghost btn-xs" type="button">Adjuntar documentos</button></div><div id="technicalPermitDetailDocuments"></div></section>
     </div>`, 'Cerrar', () => { modalBackdrop.style.display = 'none'; });
-  document.getElementById('technicalPermitDetailUpload')?.addEventListener('click', () => technicalUploadPermitDocuments(code));
-  technicalPermitDocuments(code, document.getElementById('technicalPermitDetailDocuments'));
+  const itemStageId = String(item.stageId || stageId || '');
+  document.getElementById('technicalPermitDetailUpload')?.addEventListener('click', () => technicalUploadPermitDocuments(code, itemStageId));
+  technicalPermitDocuments(code, document.getElementById('technicalPermitDetailDocuments'), itemStageId);
 }
 
 function technicalRecommendedTemplate(template) {
@@ -18238,7 +18249,14 @@ function technicalRecommendedTemplate(template) {
 
 function renderTechnicalTemplatePicker() {
   const select = document.getElementById('technicalPermitTemplate');
+  const stageSelect = document.getElementById('technicalPermitStage');
   if (!select) return;
+  if (stageSelect) {
+    const selectedStage = String(technicalWorkspace.stageFilter || technicalWorkspace.permitStageFilter || technicalWorkspace.folders[0]?._id || '');
+    if (!technicalWorkspace.stageFilter) technicalWorkspace.permitStageFilter = selectedStage;
+    stageSelect.innerHTML = `<option value="">Selecciona una fase</option>${technicalWorkspace.folders.map(folder => `<option value="${escapeHtml(folder._id)}" ${String(folder._id) === selectedStage ? 'selected' : ''}>${escapeHtml(folder.name || 'Fase')}</option>`).join('')}`;
+    stageSelect.disabled = !!technicalWorkspace.stageFilter;
+  }
   const ranked = [...technicalWorkspace.templates].sort((a,b) => technicalRecommendedTemplate(b) - technicalRecommendedTemplate(a));
   const topScore = ranked.length ? technicalRecommendedTemplate(ranked[0]) : 0;
   select.innerHTML = ranked.length
@@ -18258,7 +18276,7 @@ function renderTechnicalPermits() {
   const board = document.getElementById('technicalPermitsBoard');
   const progressHost = document.getElementById('technicalPermitProgress');
   if (!board || !progressHost) return;
-  const items = technicalWorkspace.permits?.items || [];
+  const items = technicalPermitItemsForStage();
   const relevant = items.filter(item => technicalPermitEffectiveStatus(item) !== 'waived');
   const approved = relevant.filter(item => technicalPermitEffectiveStatus(item) === 'approved').length;
   const progress = relevant.length ? Math.round(approved / relevant.length * 100) : 0;
@@ -18312,7 +18330,7 @@ function renderTechnicalPermits() {
         const prerequisite = dependencies.length
           ? pending.length ? `Faltan ${pending.length} aprobaciones previas` : 'Prerequisitos aprobados'
           : 'Sin prerequisitos';
-        return `<article class="technical-permit-card ${pending.length ? 'is-blocked' : 'is-ready'} ${aggregate ? 'is-automatic' : ''}" data-code="${escapeHtml(item.code)}" style="--permit-color:${meta.color}">
+        return `<article class="technical-permit-card ${pending.length ? 'is-blocked' : 'is-ready'} ${aggregate ? 'is-automatic' : ''}" data-code="${escapeHtml(item.code)}" data-stage-id="${escapeHtml(item.stageId || '')}" style="--permit-color:${meta.color}">
           <div class="technical-permit-card-sequence"><span>${String(itemIndex + 1).padStart(2,'0')}</span><i></i></div>
           <div class="technical-permit-card-head"><span class="technical-section-kicker">${escapeHtml(item.institution || 'General')}</span><span class="technical-permit-status">${meta.label}</span></div>
           <h5>${escapeHtml(item.title || item.code)}</h5>
@@ -18322,14 +18340,14 @@ function renderTechnicalPermits() {
           ${aggregate ? `<div class="technical-permit-auto-note">Se actualiza desde las unidades: ${aggregate.approved}/${aggregate.total} aprobadas</div>` : ''}
           <div class="technical-permit-card-actions">
             <label class="technical-permit-state-label"><span>Estado</span>
-              <select class="technical-permit-state" data-code="${escapeHtml(item.code)}" ${aggregate ? 'disabled' : ''} aria-label="Estado de ${escapeHtml(item.title || item.code)}">${PERMIT_STATES.map(value => `<option value="${value}" ${status === value ? 'selected' : ''}>${PERMIT_LABEL[value]}</option>`).join('')}</select>
+              <select class="technical-permit-state" data-code="${escapeHtml(item.code)}" data-stage-id="${escapeHtml(item.stageId || '')}" ${aggregate ? 'disabled' : ''} aria-label="Estado de ${escapeHtml(item.title || item.code)}">${PERMIT_STATES.map(value => `<option value="${value}" ${status === value ? 'selected' : ''}>${PERMIT_LABEL[value]}</option>`).join('')}</select>
             </label>
-            <button class="technical-permit-detail-button js-technical-permit-detail" type="button" data-code="${escapeHtml(item.code)}">Ficha</button>
+            <button class="technical-permit-detail-button js-technical-permit-detail" type="button" data-code="${escapeHtml(item.code)}" data-stage-id="${escapeHtml(item.stageId || '')}">Ficha</button>
           </div>
         </article>`;
       }).join('')}</div>
     </section>`;
-  }).join('') : `<div class="technical-empty">${items.length ? 'No hay permisos en este filtro.' : 'Todavía no hay una ruta de permisos. Escoge arriba la plantilla apropiada para la tipología.'}</div>`;
+  }).join('') : `<div class="technical-empty">${items.length ? 'No hay permisos en este filtro.' : 'Esta fase todavía no tiene una ruta de permisos. Selecciona la fase y aplica su plantilla.'}</div>`;
 }
 
 function technicalUnitMatchesFilters(unit, venta) {
@@ -18717,13 +18735,9 @@ function openTechnicalBatchEditor() {
     const unitUpdate = {};
     const ventaUpdate = {};
     if (read('technicalBatchState')) unitUpdate.estado = read('technicalBatchState');
-    if (read('technicalBatchConstructionProgress')) {
-      ventaUpdate.avanceConstruccionPct = Math.min(100, Math.max(0, Number(read('technicalBatchConstructionProgress'))));
-      ventaUpdate.enConstruccion = ventaUpdate.avanceConstruccionPct > 0 && ventaUpdate.avanceConstruccionPct < 100;
-    }
-    if (read('technicalBatchConstructionStatus')) {
-      ventaUpdate.estatusConstruccion = read('technicalBatchConstructionStatus');
-    }
+    const batchProgress = read('technicalBatchConstructionProgress');
+    const batchStatus = read('technicalBatchConstructionStatus');
+    if (batchProgress && batchStatus) return alert('Indica el avance o la fase de obra, pero no ambos. La otra magnitud se calculará automáticamente.');
     if (read('technicalBatchBuilder')) ventaUpdate.constructora = read('technicalBatchBuilder');
     if (read('technicalBatchConstructionPermit')) ventaUpdate.permisoConstruccionMunicipal = read('technicalBatchConstructionPermit') === 'true';
     if (read('technicalBatchConstructionNumber')) ventaUpdate.permisoConstruccionNum = read('technicalBatchConstructionNumber');
@@ -18734,6 +18748,10 @@ function openTechnicalBatchEditor() {
     button.disabled = true; button.textContent = 'Guardando…';
     try {
       if (Object.keys(unitUpdate).length) await API.patch('/api/units/batch', { ids, update:unitUpdate, projectId:id });
+      if (batchProgress || batchStatus) await API.put(`/api/projects/${id}/technical-unit-progress/batch`, {
+        unitIds: ids,
+        ...(batchProgress ? { progressPercent:Number(batchProgress) } : { constructionStatus:batchStatus })
+      });
       if (Object.keys(ventaUpdate).length) await API.patch('/api/ventas/batch', { unitIds:ids, update:ventaUpdate, upsert:true, projectId:id });
       const policyId = read('technicalBatchPolicy');
       if (policyId) {
@@ -18807,7 +18825,7 @@ document.querySelectorAll('[data-technical-permit-filter]').forEach(button => bu
 }));
 document.getElementById('technicalPermitsBoard')?.addEventListener('change', event => {
   const select = event.target.closest('.technical-permit-state');
-  if (select) technicalUpdatePermitStatus(select.dataset.code, select.value, select);
+  if (select) technicalUpdatePermitStatus(select.dataset.code, select.value, select, select.dataset.stageId);
 });
 document.getElementById('technicalPermitsBoard')?.addEventListener('click', event => {
   const phaseToggle = event.target.closest('.technical-permit-phase-toggle');
@@ -18821,16 +18839,24 @@ document.getElementById('technicalPermitsBoard')?.addEventListener('click', even
     return;
   }
   const button = event.target.closest('.js-technical-permit-detail');
-  if (button) openTechnicalPermitDetail(button.dataset.code);
+  if (button) openTechnicalPermitDetail(button.dataset.code, button.dataset.stageId);
+});
+document.getElementById('technicalPermitStage')?.addEventListener('change', event => {
+  if (technicalWorkspace.stageFilter) return;
+  technicalWorkspace.permitStageFilter = event.target.value;
+  renderTechnicalPermits();
+  renderTechnicalKpis();
 });
 document.getElementById('technicalApplyPermitTemplate')?.addEventListener('click', async event => {
   const templateId = document.getElementById('technicalPermitTemplate')?.value;
   if (!templateId) return alert('Selecciona una plantilla.');
-  const hasExisting = (technicalWorkspace.permits?.items || []).length > 0;
+  const stageId = technicalWorkspace.stageFilter || document.getElementById('technicalPermitStage')?.value;
+  if (!stageId) return alert('Selecciona la fase a la que pertenecen los permisos.');
+  const hasExisting = technicalPermitItemsForStage(stageId).length > 0;
   if (hasExisting && !confirm('La plantilla se fusionará con la ruta actual. Se conservarán estados, fechas y documentos existentes. ¿Continuar?')) return;
   const button = event.currentTarget; button.disabled = true; button.textContent = 'Aplicando…';
   try {
-    const result = await apiPermitsInit(templateId);
+    const result = await apiPermitsInit(templateId, stageId);
     technicalWorkspace.permits = result;
     __permits = result;
     renderTechnicalPermits(); renderTechnicalKpis();
@@ -18840,7 +18866,7 @@ document.getElementById('technicalApplyPermitTemplate')?.addEventListener('click
   finally { button.disabled = false; button.textContent = 'Aplicar plantilla'; }
 });
 document.getElementById('technicalTogglePermitPhases')?.addEventListener('click', event => {
-  const items = technicalWorkspace.permits?.items || [];
+  const items = technicalPermitItemsForStage();
   const filtered = items.filter(item => {
     if (technicalWorkspace.permitFilter === 'all') return true;
     const status = technicalPermitEffectiveStatus(item);
@@ -20308,6 +20334,7 @@ async function mountUnifiedStageSection(type, stageId, host) {
   if (type === 'technical') {
     technicalWorkspace.stageFilter = normalizedStageId;
     await loadTechnicalWorkspace({ force: false, preserveSelection: true });
+    renderTechnicalTemplatePicker();
     renderTechnicalKpis();
     renderTechnicalPermits();
     renderTechnicalUnits();
@@ -20371,7 +20398,9 @@ async function unmountUnifiedStageSection(handle) {
   }
   if (handle.type === 'technical') {
     technicalWorkspace.stageFilter = '';
+    renderTechnicalTemplatePicker();
     renderTechnicalKpis();
+    renderTechnicalPermits();
     renderTechnicalUnits();
     handle.node.style.display = 'none';
   }
