@@ -67,6 +67,8 @@ test('web registration requires the current legal acceptance and links are a nat
 
   assert.match(registerHtml, /id="termsAccepted"[^>]*required/);
   assert.match(registerHtml, /id="privacyAcknowledged"[^>]*required/);
+  assert.match(registerHtml, /id="passwordConfirmation"[^>]*required/);
+  assert.match(registerJs, /password\s*!==\s*confirmedPassword/);
   assert.match(registerJs, /legalVersion/);
   assert.match(registerJs, /ndaAccepted:\s*true/);
   assert.match(legalJs, /legal-page-footer/);

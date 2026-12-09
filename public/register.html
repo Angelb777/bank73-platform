@@ -40,6 +40,13 @@
         </div>
         <p id="passwordHelp" class="small muted">Usa al menos 12 caracteres.</p>
 
+        <label for="passwordConfirmation">Confirmar contraseña</label>
+        <div class="input-with-action">
+          <input type="password" id="passwordConfirmation" placeholder="Repite tu contraseña" minlength="12" autocomplete="new-password" aria-describedby="passwordMatchHelp" required />
+          <button type="button" class="ghost small" id="togglePasswordConfirmation" aria-label="Mostrar confirmación de contraseña">👁️</button>
+        </div>
+        <p id="passwordMatchHelp" class="small muted" aria-live="polite">Las dos contraseñas deben coincidir.</p>
+
         <label>Rol solicitado</label>
         <select id="roleRequested" required>
         <option value="promoter">Promotor</option>
@@ -82,7 +89,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/login-ui.js"></script>
   <script src="/js/banks.js"></script>
-  <script src="/js/register.js?v=legal-v1"></script>
+  <script src="/js/register.js?v=confirm-password-v1"></script>
   <script src="/js/legal.js?v=7"></script>
 </body>
 </html>

@@ -5,6 +5,9 @@
   const btn    = document.getElementById('submitBtn');
   const pwd    = document.getElementById('password');
   const toggle = document.getElementById('togglePwd');
+  const passwordConfirmation = document.getElementById('passwordConfirmation');
+  const togglePasswordConfirmation = document.getElementById('togglePasswordConfirmation');
+  const passwordMatchHelp = document.getElementById('passwordMatchHelp');
   const roleSelect = document.getElementById('roleRequested');
   const bankPickerWrap = document.getElementById('bankPickerWrap');
   const bankNameSelect = document.getElementById('bankName');
@@ -99,9 +102,38 @@
       const isPwd = pwd.getAttribute('type') === 'password';
       pwd.setAttribute('type', isPwd ? 'text' : 'password');
       toggle.textContent = isPwd ? '🙈' : '👁️';
+      toggle.setAttribute('aria-label', isPwd ? 'Ocultar contraseña' : 'Mostrar contraseña');
       pwd.focus();
     });
   }
+
+  if (togglePasswordConfirmation && passwordConfirmation) {
+    togglePasswordConfirmation.addEventListener('click', function () {
+      const isPwd = passwordConfirmation.getAttribute('type') === 'password';
+      passwordConfirmation.setAttribute('type', isPwd ? 'text' : 'password');
+      togglePasswordConfirmation.textContent = isPwd ? '🙈' : '👁️';
+      togglePasswordConfirmation.setAttribute('aria-label', isPwd ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña');
+      passwordConfirmation.focus();
+    });
+  }
+
+  function syncPasswordMatch() {
+    if (!pwd || !passwordConfirmation) return;
+    const hasConfirmation = passwordConfirmation.value.length > 0;
+    const matches = pwd.value === passwordConfirmation.value;
+    passwordConfirmation.setCustomValidity(hasConfirmation && !matches ? 'Las contraseñas no coinciden.' : '');
+    if (passwordMatchHelp) {
+      passwordMatchHelp.textContent = hasConfirmation && matches
+        ? 'Las contraseñas coinciden.'
+        : 'Las dos contraseñas deben coincidir.';
+      passwordMatchHelp.style.color = hasConfirmation
+        ? (matches ? '#6ee7b7' : '#fca5a5')
+        : '';
+    }
+  }
+
+  pwd?.addEventListener('input', syncPasswordMatch);
+  passwordConfirmation?.addEventListener('input', syncPasswordMatch);
 
   if (!form) return;
 
@@ -139,6 +171,7 @@
     const name     = document.getElementById('name')?.value.trim();
     const email    = document.getElementById('email')?.value.trim();
     const password = document.getElementById('password')?.value;
+    const confirmedPassword = passwordConfirmation?.value;
     const roleReq  = getRequestedRole(); // uno de REQUESTABLE_ROLES
     const bankName = bankNameSelect?.value?.trim() || '';
     const termsAccepted = document.getElementById('termsAccepted')?.checked === true;
@@ -148,6 +181,15 @@
       if (msg) { msg.textContent = 'La contraseña debe tener al menos 12 caracteres.'; msg.style.color = 'salmon'; }
       btn && btn.classList.remove('loading');
       pwd?.focus();
+      return;
+    }
+
+    if (!confirmedPassword || password !== confirmedPassword) {
+      if (msg) { msg.textContent = 'Las contraseñas no coinciden.'; msg.style.color = 'salmon'; }
+      btn && btn.classList.remove('loading');
+      passwordConfirmation?.setCustomValidity('Las contraseñas no coinciden.');
+      passwordConfirmation?.reportValidity();
+      passwordConfirmation?.focus();
       return;
     }
 
