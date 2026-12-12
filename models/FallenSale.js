@@ -7,6 +7,8 @@ const FallenSaleSchema = new mongoose.Schema({
   projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
   unitId: { type: mongoose.Schema.Types.ObjectId, ref: 'Unit', default: null, index: true },
   sourceVentaId: { type: mongoose.Schema.Types.ObjectId, ref: 'Venta', default: null },
+  crmContactId: { type: mongoose.Schema.Types.ObjectId, ref: 'CrmContact', default: null, index: true },
+  crmLeadId: { type: mongoose.Schema.Types.ObjectId, ref: 'CrmLead', default: null, index: true },
 
   unidadLabel: { type: String, trim: true, default: '' },
   manzana: { type: String, trim: true, default: '' },

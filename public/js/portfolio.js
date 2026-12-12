@@ -452,9 +452,10 @@
       : '';
 
     return `
-      <article class="card portfolio-project-card ${statusClass(p.status)}">
+      <article class="card portfolio-project-card ${statusClass(p.status)}" data-project-id="${escapeHtml(p._id)}">
         <div class="portfolio-card-cover">
           <img src="${escapeHtml(p.coverImage?.path || DEFAULT_PROJECT_COVER)}" alt="Portada de ${escapeHtml(p.name || 'proyecto')}" loading="lazy">
+          <button class="crm-card-alert" type="button" data-crm-card-project="${escapeHtml(p._id)}" data-open-project-crm data-project-id="${escapeHtml(p._id)}" hidden aria-label="Abrir leads nuevos del proyecto"><span></span><strong>0</strong><small>leads nuevos</small></button>
         </div>
         <div class="portfolio-card-body">
           <div class="portfolio-card-head">

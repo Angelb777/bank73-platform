@@ -39,6 +39,8 @@ function snapshotFromSale({ tenantKey, projectId, venta = {}, unit = {}, fechaCa
     projectId,
     unitId: unit._id || venta.unitId || null,
     sourceVentaId: venta._id || null,
+    crmContactId: venta.crmContactId || null,
+    crmLeadId: venta.crmLeadId || null,
     unidadLabel: unitLabel(unit, venta),
     manzana: String(unit.manzana || venta.manzana || '').trim(),
     lote: String(unit.lote || venta.lote || '').trim(),

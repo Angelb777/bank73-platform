@@ -40,6 +40,8 @@ const VentaSchema = new mongoose.Schema({
   projectId: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', index: true, required: true },
   unitId:    { type: mongoose.Schema.Types.ObjectId, ref: 'Unit',    index: true, required: true },
   tenantKey: { type: String, index: true },
+  crmContactId: { type: mongoose.Schema.Types.ObjectId, ref: 'CrmContact', default: null, index: true },
+  crmLeadId: { type: mongoose.Schema.Types.ObjectId, ref: 'CrmLead', default: null, index: true },
 
   // ====== Identificadores de unidad ======
   manzana: { type: String, default: '' },

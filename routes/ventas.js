@@ -7,6 +7,7 @@ const FallenSale = require('../models/FallenSale');
 const Project = require('../models/Project'); // ROLE-SEP
 const Unit = require('../models/Unit'); // ROLE-SEP
 const Document = require('../models/Document');
+const CrmLead = require('../models/CrmLead');
 const { requireProjectAccess } = require('../middleware/rbac'); // ROLE-SEP
 const { recomputeCommercialKpis } = require('../services/comercial_kpis');
 const { customerPaymentSummary } = require('../services/customerPayments');
@@ -118,6 +119,7 @@ const TECHNICAL_FIELDS = new Set([
 
 const DESIST_PRESERVED_FIELDS = new Set([
   '_id', '__v', 'projectId', 'unitId', 'tenantKey', 'createdAt', 'updatedAt', 'deletedAt',
+  'crmContactId', 'crmLeadId',
   'manzana', 'lote', 'numeroFinca', 'codigoUbicacion', 'ubicacion', 'calle',
   'metrajeLote', 'loteEsquina', 'metrosExtra', 'precioLoteEsquina', 'precioM2Extra',
   'areaAbierta', 'areaCerrada', 'areaTotalConstruccion', 'recamaras', 'banos',
@@ -636,6 +638,13 @@ router.post(
         { new: true, runValidators: true }
       );
       if (!updated) return res.status(404).json({ error: 'No existe expediente comercial para esta unidad' });
+
+      if (venta.crmLeadId) {
+        await CrmLead.updateOne(
+          { _id: venta.crmLeadId, tenantKey: req.tenantKey, projectId: req.project._id, deletedAt: null },
+          { $set: { status: 'venta_caida', updatedBy: req.user?._id || null }, $unset: { 'reservation.unitId': 1 } }
+        );
+      }
 
       const baseState = Number(updated.avanceConstruccionPct || 0) > 0 ? 'inventario' : 'disponible';
       const baseReason = baseState === 'inventario'

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solicitar información | Bank73</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/css/crm-form.css?v=1">
+</head>
+<body>
+  <main class="lead-form-shell">
+    <section class="lead-form-card">
+      <header>
+        <img src="/assets/Bank73logoblanco.png" alt="Bank73">
+        <p id="tenantName">Solicitud de información</p>
+        <h1>Encuentra tu próxima vivienda</h1>
+        <span>Déjanos tus datos y un comercial se pondrá en contacto contigo.</span>
+      </header>
+      <form id="leadForm" novalidate>
+        <label>Proyecto de interés
+          <select id="projectId" required><option value="">Selecciona un proyecto</option></select>
+        </label>
+        <div class="lead-form-grid">
+          <label>Nombre y apellidos<input id="fullName" autocomplete="name" maxlength="200" required></label>
+          <label>Teléfono<input id="phone" autocomplete="tel" maxlength="80"></label>
+          <label>Correo electrónico<input id="email" type="email" autocomplete="email" maxlength="200"></label>
+        </div>
+        <label>¿Qué estás buscando?<textarea id="preferences" rows="3" maxlength="1000" placeholder="Presupuesto, habitaciones, modelo o cualquier preferencia"></textarea></label>
+        <label>Mensaje<textarea id="message" rows="3" maxlength="1500"></textarea></label>
+        <label class="lead-form-consent"><input id="consent" type="checkbox" required><span>Acepto que contacten conmigo y el tratamiento de mis datos para gestionar esta solicitud.</span></label>
+        <label class="lead-form-trap" aria-hidden="true">Website<input id="website" tabindex="-1" autocomplete="off"></label>
+        <button id="submitLead" type="submit">Solicitar información</button>
+        <p id="formStatus" role="status" aria-live="polite"></p>
+      </form>
+      <div id="formSuccess" class="lead-form-success" hidden>
+        <strong>Solicitud enviada</strong>
+        <p>Gracias. El equipo comercial contactará contigo próximamente.</p>
+      </div>
+    </section>
+  </main>
+  <script src="/js/crm-form.js?v=1"></script>
+</body>
+</html>

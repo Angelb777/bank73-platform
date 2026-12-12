@@ -232,6 +232,9 @@
         ${metric('Valor comercial', money(commercial.salesValue), 'Precio de venta acumulado')}
         ${metric('Financiación CPP', money(commercial.cppValue), 'Financiación comercial acumulada')}
       </div>
+      <section class="unified-stage-crm-section" aria-label="Leads comerciales del proyecto">
+        <div><div><span>CRM del proyecto</span><h3>Leads y contactos</h3><p><strong data-crm-project-new>0</strong> leads nuevos pendientes de atender. La información pertenece al proyecto, no a una etapa concreta.</p></div><button class="crm-btn primary" type="button" data-open-project-crm>Ver leads</button></div>
+      </section>
       <section class="unified-stage-fallen-sales-section" aria-label="Ventas caídas de la etapa">
         <div class="unified-stage-list-heading"><div><span>Ventas caídas</span><h3>Histórico de ${escapeHtml(stage.name)}</h3></div></div>
         <div class="unified-stage-fallen-sales-host" data-stage-fallen-sales-host><div class="unified-stage-loading">Cargando ventas caídas…</div></div>
@@ -388,7 +391,10 @@
     if (!workspaceApi || !unifiedRoot) return;
     const snapshot = safeSnapshot();
     const totalStages = snapshot.stages.length;
-    const delayed = snapshot.lifecycle.reduce((sum, phase) => sum + Number(phase.alerts || phase.delayed || 0), 0);
+    const operationalAlerts = snapshot.lifecycle.reduce((sum, phase) => sum + Number(phase.alerts || phase.delayed || 0), 0);
+    const crmAlerts = window.__BANK73_CRM_ALERTS__ || {};
+    const crmAlertTotal = Number(crmAlerts.total || 0);
+    const delayed = operationalAlerts + crmAlertTotal;
     const globalProgress = Number(snapshot.globalProgress || 0);
     const totalUnits = Number(snapshot.overview.commercial?.total || 0);
     const committedUnits = Number(snapshot.overview.commercial?.value || 0);
@@ -400,8 +406,13 @@
       <span><small>Comprometidas</small><strong>${committedUnits}</strong></span>`;
     const timelineAlertKpi = unifiedRoot.querySelector('#unifiedTimelineAlertKpi');
     if (timelineAlertKpi) {
-      timelineAlertKpi.classList.toggle('has-alert', Boolean(delayed));
+      const hasDanger = Boolean(operationalAlerts || Number(crmAlerts.overdue || 0));
+      timelineAlertKpi.classList.toggle('has-alert', hasDanger);
+      timelineAlertKpi.classList.toggle('has-warning', !hasDanger && Boolean(crmAlerts.upcoming));
       timelineAlertKpi.querySelector('strong').textContent = String(delayed);
+      timelineAlertKpi.title = crmAlertTotal
+        ? `${crmAlerts.overdue || 0} acciones CRM vencidas y ${crmAlerts.upcoming || 0} próximas en 7 días`
+        : '';
     }
     const host = unifiedRoot.querySelector('#unifiedOverviewCards');
     if (host) host.innerHTML = [
@@ -687,7 +698,7 @@
       <section class="unified-timeline-shell">
         <div class="unified-section-heading unified-timeline-heading">
           <div><span>Seguimiento</span><h2>Cronograma del proyecto</h2><p>Selecciona un bloque para ver sus checks, responsables, fechas y documentación.</p></div>
-          <span id="unifiedTimelineAlertKpi" class="unified-timeline-kpi"><small>Avisos activos</small><strong>0</strong></span>
+          <span id="unifiedTimelineAlertKpi" class="unified-timeline-kpi" role="button" tabindex="0" title="Abrir avisos"><small>Avisos activos</small><strong>0</strong></span>
         </div>
         <div id="unifiedLifecycleRail" class="unified-lifecycle-rail">${lifecycleMarkup(fallbackSnapshot().lifecycle)}</div>
         <div id="unifiedTimelineContent"></div>
@@ -722,6 +733,9 @@
           finance: 'summaryFinancialBlock'
         };
         openSummarySection(sectionByArea[area.dataset.summaryArea]);
+      }
+      if (event.target.closest('#unifiedTimelineAlertKpi') && window.Bank73CRM?.open) {
+        window.Bank73CRM.open(new URLSearchParams(location.search).get('id') || '');
       }
     });
 
@@ -776,6 +790,7 @@
   });
 
   window.__BANK73_UNIFIED_REFRESH = () => renderOverview();
+  window.addEventListener('bank73:crm-alerts-updated', renderOverview);
   window.initializeUnifiedProjectWorkspace = async api => {
     if (document.getElementById('unifiedProjectWorkspace')) return;
     workspaceApi = api;

@@ -47,6 +47,8 @@ const chatRoutes = require('./routes/chat');
 const bankRoutes = require('./routes/bank');
 const fundingRoutes = require('./routes/funding');
 const mobileAvaluatorRoutes = require('./routes/mobileAvaluator');
+const crmRoutes = require('./routes/crm');
+const crmPublicRoutes = require('./routes/crmPublic');
 
 const app = express();
 
@@ -246,6 +248,7 @@ app.use('/api', tenantMw);
    ========================================================================= */
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/legal', legalRoutes);
+app.use('/api/crm-public', crmPublicRoutes);
 
 // API movil del avaluador: autenticacion comun y superficie propia.
 // Se monta antes del bloqueo explicito del backoffice para este rol.
@@ -301,6 +304,7 @@ app.use('/api/unit-doc-folders', ...guard, bankReadOnly, unitDocFolderRoutes);
 app.use('/api/export', ...guard, bankReadOnly, exportRoutes);
 app.use('/api/export-pdf', ...guard, exportPdfRoutes);
 app.use('/api/ventas', ...guard, bankReadOnly, ventasRoutes);
+app.use('/api/crm', ...guard, crmRoutes);
 app.use('/api/import-word', uploadLimiter, ...guard, bankReadOnly, importWordRoutes);
 
 // Chat
@@ -332,6 +336,7 @@ app.get('/cajadeahorros/project', (_req, res) => res.sendFile(path.join(__dirnam
 app.get('/dashboard', (_req, res) => res.sendFile(path.join(__dirname, 'public/dashboard.html')));
 app.get('/portfolio', (_req, res) => res.sendFile(path.join(__dirname, 'public/portfolio.html')));
 app.get('/project', (_req, res) => res.sendFile(path.join(__dirname, 'public/project.html')));
+app.get('/crm-form', (_req, res) => res.sendFile(path.join(__dirname, 'public/crm-form.html')));
 
 /* =========================================================================
    Cron diario (documentos próximos a expirar)
