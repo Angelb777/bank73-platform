@@ -11982,6 +11982,20 @@ function normalizeCommercialFolderColor(value = '') {
   const kpisDiv = document.getElementById('kpisComercial');
   const filtroEstado = document.getElementById('filtroEstado');
   const buscarInput = document.getElementById('buscarUnidad');
+  let unitSearchActivatedByUser = false;
+
+  function clearUnintendedUnitSearch() {
+    if (!buscarInput || unitSearchActivatedByUser || !buscarInput.value) return;
+    buscarInput.value = '';
+  }
+
+  // Algunos gestores de contrasenas interpretan este buscador como el nombre
+  // de usuario del PIN de borrado y le inyectan el email de la sesion. El valor
+  // no se considera un filtro hasta que el usuario edita el campo enfocado.
+  clearUnintendedUnitSearch();
+  [0, 100, 500, 1500].forEach(delay => {
+    window.setTimeout(clearUnintendedUnitSearch, delay);
+  });
   const btnCrear = document.getElementById('btnCrearLote');
   const btnCrearModelo = document.getElementById('btnCrearModelo');
   const btnExportarCsv = document.getElementById('btnExportarCsv');
@@ -14351,7 +14365,8 @@ function deselectAllVisible() {
   async function loadUnits() {
     const loadVersion = ++unitsLoadVersion;
     const estado = filtroEstado ? filtroEstado.value : '';
-    const q = buscarInput ? buscarInput.value : '';
+    const q = unitSearchActivatedByUser && buscarInput ? buscarInput.value : '';
+    if (!unitSearchActivatedByUser) clearUnintendedUnitSearch();
     const qEnc = encodeURIComponent(q||'');
 
     // Una sola fuente canónica: nunca sustituir datos comerciales por la
@@ -17725,7 +17740,16 @@ const uBody = {
   });
 
   if (filtroEstado) filtroEstado.addEventListener('change', loadUnits);
-  if (buscarInput) buscarInput.addEventListener('input', () => { clearTimeout(window.__deb); window.__deb = setTimeout(loadUnits, 250); });
+  if (buscarInput) buscarInput.addEventListener('input', event => {
+    const isIntentionalEdit = event.isTrusted && document.activeElement === buscarInput;
+    if (!unitSearchActivatedByUser && !isIntentionalEdit) {
+      clearUnintendedUnitSearch();
+      return;
+    }
+    unitSearchActivatedByUser = true;
+    clearTimeout(window.__deb);
+    window.__deb = setTimeout(loadUnits, 250);
+  });
 
   if (btnExportarCsv) {
   btnExportarCsv.addEventListener('click', async () => {

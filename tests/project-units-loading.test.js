@@ -33,6 +33,19 @@ test('una respuesta vacia transitoria de unidades no queda cacheada', () => {
   assert.match(project, /invalidateProjectDataCache\('unitsAll'\)/);
 });
 
+test('el autocompletado del navegador no se usa como busqueda de unidades', () => {
+  const project = source('public/js/project.js');
+  const html = source('public/project.html');
+
+  assert.match(html, /id="buscarUnidad"[\s\S]*name="project-unit-search"[\s\S]*type="search"[\s\S]*autocomplete="off"/);
+  assert.match(html, /<form id="deleteUnitsForm"[\s\S]*autocomplete="off"[\s\S]*id="del-pin"/);
+  assert.match(html, /id="del-pin"[\s\S]*autocomplete="off"[\s\S]*data-lpignore="true"/);
+  assert.match(project, /let unitSearchActivatedByUser = false/);
+  assert.match(project, /const q = unitSearchActivatedByUser && buscarInput \? buscarInput\.value : ''/);
+  assert.match(project, /event\.isTrusted && document\.activeElement === buscarInput/);
+  assert.match(project, /\[0, 100, 500, 1500\]\.forEach/);
+});
+
 test('el servidor no escucha antes de que Mongo este conectado', () => {
   const server = source('server.js');
   const connectIndex = server.indexOf('const mongoReady = mongoose.connect(MONGO_URI, {})');

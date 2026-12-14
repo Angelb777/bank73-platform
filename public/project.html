@@ -2502,7 +2502,18 @@ body.light-theme .provider-exclusive {
   <option value="tramite_legal_activado">Trámite legal</option>
   <option value="escriturado_traspasado">Traspasado</option>
 </select>
-    <input id="buscarUnidad" placeholder="Buscar (manzana/lote/modelo/cliente/banco/CPP)" />
+    <input
+      id="buscarUnidad"
+      name="project-unit-search"
+      type="search"
+      autocomplete="off"
+      autocapitalize="none"
+      spellcheck="false"
+      data-lpignore="true"
+      data-1p-ignore="true"
+      aria-label="Buscar unidades"
+      placeholder="Buscar (manzana/lote/modelo/cliente/banco/CPP)"
+    />
     <button type="button" class="btn primary commercial-filter-action" id="btnCrearCarpetaComercial">+ Crear carpeta</button>
     </div>
   </section>
@@ -2885,19 +2896,19 @@ body.light-theme .provider-exclusive {
 
   <!-- Modal eliminar por lote (PIN) -->
   <div id="modalDel" class="modal-backdrop" style="display:none;">
-    <div class="modal" style="width:min(520px, 92vw);">
+    <form id="deleteUnitsForm" class="modal" style="width:min(520px, 92vw);" autocomplete="off">
       <div class="modal-head">
         <b>Eliminar selección</b>
-        <button class="btn btn-ghost btn-xs" id="delCerrar">Cerrar</button>
+        <button type="button" class="btn btn-ghost btn-xs" id="delCerrar">Cerrar</button>
       </div>
       <div class="modal-body">
         <p>Confirma el borrado (soft delete). Ingresa el PIN:</p>
-        <input id="del-pin" type="password" placeholder="PIN" />
+        <input id="del-pin" name="delete-confirmation-pin" type="password" inputmode="numeric" autocomplete="off" data-lpignore="true" data-1p-ignore="true" placeholder="PIN" />
       </div>
       <div class="row" style="justify-content:flex-end; gap:8px;">
-        <button class="btn btn-danger" id="delAplicar">Eliminar</button>
+        <button type="button" class="btn btn-danger" id="delAplicar">Eliminar</button>
       </div>
-    </div>
+    </form>
   </div>
 </div>
 
@@ -3188,7 +3199,7 @@ body.light-theme .provider-exclusive {
   <script src="/js/account.js?v=1"></script>
   <script src="/js/project-3d.js?v=commercial-six-states-v4"></script>
   <script src="/js/project-unified.js?v=23"></script>
-    <script src="/js/project.js?v=units-loading-ready-v2"><!-- ROLE-SEP: bump --></script>
+    <script src="/js/project.js?v=units-search-autofill-v3"><!-- ROLE-SEP: bump --></script>
   <script src="/js/avaluadores.js?v=2"></script>
   <script src="/js/crm.js?v=2"></script>
 
