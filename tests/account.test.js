@@ -23,4 +23,5 @@ test('Mi cuenta reuses the protected account deletion flow', () => {
   const legal = read('public', 'js', 'legal.js');
   assert.match(account, /window\.AccountDeletion\?\.open\?\.\(\)/);
   assert.match(legal, /window\.AccountDeletion = Object\.freeze/);
+  assert.doesNotMatch(legal, /legal-account-delete-link/);
 });

@@ -8,15 +8,6 @@
     nav.dataset.legalLinks = 'true';
     nav.setAttribute('aria-label', 'Información legal');
     nav.innerHTML = '<a href="/legal/terms">Términos</a><a href="/legal/privacy">Privacidad</a><a href="/legal/legal-notice">Aviso legal</a>';
-    const canDeleteAccount = protectedPage && typeof API !== 'undefined' && API.getToken?.();
-    if (canDeleteAccount) {
-      const deleteLink = document.createElement('button');
-      deleteLink.type = 'button';
-      deleteLink.className = 'legal-account-delete-link';
-      deleteLink.textContent = 'Eliminar mi cuenta';
-      deleteLink.addEventListener('click', openAccountDeletionDialog);
-      nav.appendChild(deleteLink);
-    }
     document.body.appendChild(nav);
   }
 
