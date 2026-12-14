@@ -362,6 +362,9 @@ router.get('/me', auth, async (req, res) => {
     const activeTenantKey = allowedTenantKeys.includes(String(req.user.tenantKey))
       ? req.user.tenantKey
       : allowedTenantKeys[0];
+    const tenant = activeTenantKey
+      ? await Tenant.findOne({ tenantKey: activeTenantKey }).select('name').lean()
+      : null;
     res.json({
       userId: user._id.toString(),
       name: user.name,
@@ -370,6 +373,8 @@ router.get('/me', auth, async (req, res) => {
       status: user.status,   // ROLE-SEP
       tenantKey: activeTenantKey,
       tenantKeys: allowedTenantKeys,
+      tenantName: tenant?.name || '',
+      bankName: user.bankName || '',
       promoterProfile: user.promoterProfile || null,
       promoterCategory: user.promoterCategory || 'No definido',
       promoterProfileCompletion: promoterProfileCompletion(user.promoterProfile || {})

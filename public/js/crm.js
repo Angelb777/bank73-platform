@@ -17,6 +17,7 @@
   let activeTab = 'leads';
   let openLeadId = '';
   let projectNewCounts = new Map();
+  const lastLinkStorageKey = `bank73.crm.lastPublicLink.${tenantKey}`;
 
   function buttonHtml() {
     return `<button id="crmAppbarBtn" class="${pageProjectId ? 'unified-icon-button' : 'theme-toggle'} crm-appbar-button" type="button" title="CRM comercial" aria-label="Abrir CRM">
@@ -38,7 +39,7 @@
         <header class="crm-head"><div class="crm-head-title"><span>Bank73 CRM</span><h2 id="crmTitle">Leads y contactos</h2></div><div class="crm-head-actions">
           <button class="crm-btn" data-crm-link>Crear enlace</button><button class="crm-btn" data-crm-import>Importar Excel</button><button class="crm-btn" data-crm-export>Exportar Excel</button><button class="crm-btn" data-crm-new-contact>+ Contacto</button><button class="crm-btn primary" data-crm-new-lead>+ Lead</button><button class="crm-btn icon" data-crm-close aria-label="Cerrar">×</button>
         </div></header>
-        <div class="crm-content"><div id="crmKpis" class="crm-kpis"></div><div id="crmSalesTimeline" class="crm-sales-timeline"></div><div class="crm-toolbar"><div class="crm-tabs"><button class="crm-tab is-active" data-crm-tab="leads">Leads</button><button class="crm-tab" data-crm-tab="contacts">Contactos</button></div><div class="crm-filters"><input id="crmSearch" name="crm_query_not_login" type="search" autocomplete="off" data-lpignore="true" data-1p-ignore readonly placeholder="Buscar contacto, email o teléfono"><select id="crmProjectFilter"></select><select id="crmStatusFilter"></select></div></div><div id="crmMain"></div></div>
+        <div class="crm-content"><div id="crmLastLink" class="crm-last-link" hidden><div><span>Último enlace creado</span><strong id="crmLastLinkLabel"></strong><small id="crmLastLinkUrl"></small></div><button class="crm-btn" type="button" data-crm-copy-last-link>Copiar enlace</button></div><div id="crmKpis" class="crm-kpis"></div><div id="crmSalesTimeline" class="crm-sales-timeline"></div><div class="crm-toolbar"><div class="crm-tabs"><button class="crm-tab is-active" data-crm-tab="leads">Leads</button><button class="crm-tab" data-crm-tab="contacts">Contactos</button></div><div class="crm-filters"><input id="crmSearch" name="crm_query_not_login" type="search" autocomplete="off" data-lpignore="true" data-1p-ignore readonly placeholder="Buscar contacto, email o teléfono"><select id="crmProjectFilter"></select><select id="crmStatusFilter"></select></div></div><div id="crmMain"></div></div>
         <aside id="crmDrawer" class="crm-drawer" hidden></aside><input id="crmImportInput" class="crm-import-input" type="file" accept=".xlsx,.xls,.csv">
       </section></div>`);
     const overlay = document.getElementById('crmOverlay');
@@ -58,6 +59,28 @@
   async function loadMeta() {
     if (!meta) meta = await API.get('/api/crm/meta');
     return meta;
+  }
+
+  function readLastPublicLink() {
+    try { return JSON.parse(localStorage.getItem(lastLinkStorageKey) || 'null'); }
+    catch (_) { return null; }
+  }
+
+  function renderLastPublicLink() {
+    const item = readLastPublicLink();
+    const host = document.getElementById('crmLastLink');
+    if (!host) return;
+    host.hidden = !item?.url;
+    if (!item?.url) return;
+    document.getElementById('crmLastLinkLabel').textContent = [item.projectName || 'Todos los proyectos', item.channel].filter(Boolean).join(' · ');
+    document.getElementById('crmLastLinkUrl').textContent = item.url;
+  }
+
+  async function copyLastPublicLink() {
+    const item = readLastPublicLink();
+    if (!item?.url) return;
+    try { await navigator.clipboard.writeText(item.url); }
+    catch (_) { prompt('Copia este enlace', item.url); }
   }
 
   async function refreshSummary(projectId = '') {
@@ -107,6 +130,7 @@
     const overlay = document.getElementById('crmOverlay');
     overlay.hidden = false;
     document.body.style.overflow = 'hidden';
+    renderLastPublicLink();
     const search = document.getElementById('crmSearch');
     search.value = '';
     window.setTimeout(() => { if (search.value.includes('@')) search.value = ''; }, 250);
@@ -248,6 +272,7 @@
     if (event.target.closest('[data-crm-new-contact]')) return openDrawer('contact');
     if (event.target.closest('[data-crm-new-lead]')) return openDrawer('lead');
     if (event.target.closest('[data-crm-link]')) return createPublicLink();
+    if (event.target.closest('[data-crm-copy-last-link]')) return copyLastPublicLink();
     if (event.target.closest('[data-crm-import]')) return startImport();
     if (event.target.closest('[data-crm-export]')) return exportExcel();
     const open = event.target.closest('[data-crm-open-lead]'); if (open) { openLeadId = openLeadId === open.dataset.crmOpenLead ? '' : open.dataset.crmOpenLead; return renderMain(); }
@@ -290,6 +315,9 @@
     if (channel === null) return;
     const normalizedChannel = (meta.channels || []).find(item => item.toLowerCase() === channel.trim().toLowerCase()) || 'Redes sociales';
     const url = new URL('/crm-form', location.origin); url.searchParams.set('tenant', tenantKey); url.searchParams.set('source', normalizedChannel); if (projectId) url.searchParams.set('project', projectId);
+    const projectName = (meta.projects || []).find(item => String(item._id) === String(projectId))?.name || '';
+    try { localStorage.setItem(lastLinkStorageKey, JSON.stringify({ url:url.href, projectId, projectName, channel:normalizedChannel, createdAt:new Date().toISOString() })); } catch (_) {}
+    renderLastPublicLink();
     try { await navigator.clipboard.writeText(url.href); alert('Enlace copiado:\n' + url.href); } catch (_) { prompt('Copia este enlace', url.href); }
   }
 

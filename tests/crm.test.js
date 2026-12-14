@@ -84,3 +84,13 @@ test('Portfolio muestra el aviso de leads nuevos dentro de cada proyecto', () =>
   assert.match(crm, /projectNewCounts/);
   assert.match(crm, /data-crm-card-project/);
 });
+
+test('el CRM conserva el último enlace y el formulario reutiliza el logo del proyecto', () => {
+  const crm = source('public/js/crm.js');
+  const form = source('public/js/crm-form.js');
+  const publicRoute = source('routes/crmPublic.js');
+  assert.match(crm, /lastLinkStorageKey/);
+  assert.match(crm, /data-crm-copy-last-link/);
+  assert.match(form, /project\?\.logoImage\?\.path/);
+  assert.match(publicRoute, /coverImage logoImage/);
+});

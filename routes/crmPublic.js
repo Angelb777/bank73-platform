@@ -29,7 +29,7 @@ router.get('/projects', async (req, res) => {
   if (!tenantKey) return res.status(400).json({ error: 'Falta el identificador de la promotora' });
   const [tenant, projects] = await Promise.all([
     Tenant.findOne({ tenantKey }).select('name tenantKey').lean(),
-    Project.find({ tenantKey, publishStatus: 'approved', status: { $ne: 'FINALIZADO' } }).select('name description location coverImage').sort({ name: 1 }).lean()
+    Project.find({ tenantKey, publishStatus: 'approved', status: { $ne: 'FINALIZADO' } }).select('name description location coverImage logoImage').sort({ name: 1 }).lean()
   ]);
   res.json({ tenant: tenant || { tenantKey, name: 'Bank73' }, projects });
 });

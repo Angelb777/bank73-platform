@@ -195,7 +195,7 @@ if (!MONGO_URI) {
 }
 
 mongoose.set('strictQuery', true);
-mongoose.connect(MONGO_URI, {})
+const mongoReady = mongoose.connect(MONGO_URI, {})
   .then(() => {
     console.log('[Mongo] Conectado');
     console.log('[Mongo] DB NAME =>', mongoose.connection.db.databaseName);
@@ -396,6 +396,15 @@ app.use((req, res) => {
 /* =========================================================================
    Listen
    ========================================================================= */
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[HTTP] Listening on 0.0.0.0:${PORT}`);
+mongoReady.then(() => {
+  if (mongoose.connection.readyState !== 1) {
+    process.exitCode = 1;
+    return;
+  }
+
+  // Las rutas protegidas dependen de Mongo (incluida la comprobacion legal).
+  // No se aceptan peticiones hasta que la conexion este realmente lista.
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[HTTP] Listening on 0.0.0.0:${PORT}`);
+  });
 });

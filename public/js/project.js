@@ -184,11 +184,15 @@ window.__COMMERCIAL_LOCKED = false; // bloquea edición comercial si proyecto no
     if (!force && current?.data !== undefined) return current.data;
     if (!force && current?.promise) return current.promise;
 
-    const entry = PROJECT_DATA_CACHE[key] || {};
+    // Cada recarga usa su propia entrada. Si dos peticiones forzadas se cruzan,
+    // la respuesta antigua puede finalizar después, pero ya no puede volver a
+    // escribir sobre la caché de la petición más reciente.
+    const entry = { data: current?.data, promise: null };
     entry.promise = API.get(urlFactory()).then(data => {
-      entry.data = data;
-      entry.promise = null;
-      PROJECT_DATA_CACHE[key] = entry;
+      if (PROJECT_DATA_CACHE[key] === entry) {
+        entry.data = data;
+        entry.promise = null;
+      }
       return data;
     }).catch(err => {
       if (PROJECT_DATA_CACHE[key] === entry) entry.promise = null;
@@ -202,12 +206,38 @@ window.__COMMERCIAL_LOCKED = false; // bloquea edición comercial si proyecto no
     return force ? `&ts=${Date.now()}` : '';
   }
 
-  function getProjectUnitsAll({ force = false } = {}) {
-    return cachedProjectGet(
+  function expectedProjectUnitsCount() {
+    const commercialTotal = Number(state?.project?.unitsTotal || 0);
+    if (commercialTotal > 0) return commercialTotal;
+    return Math.max(0, Number(state?.project?.technicalData?.totalUnits || 0));
+  }
+
+  async function getProjectUnitsAll({ force = false } = {}) {
+    let units = await cachedProjectGet(
       'unitsAll',
       () => `/api/units?projectId=${id}${cacheBustQuery(force)}`,
       { force }
     );
+
+    // Durante el arranque local Mongo puede terminar de estar disponible entre
+    // la carga del proyecto y la de sus unidades. Una lista vacia no es valida
+    // si el propio proyecto declara que tiene unidades: no debe quedar cacheada
+    // hasta que el usuario recargue manualmente la pagina.
+    if (Array.isArray(units) && units.length === 0 && expectedProjectUnitsCount() > 0) {
+      const retryDelays = [150, 450, 900];
+      for (const delay of retryDelays) {
+        await new Promise(resolve => window.setTimeout(resolve, delay));
+        invalidateProjectDataCache('unitsAll');
+        units = await cachedProjectGet(
+          'unitsAll',
+          () => `/api/units?projectId=${id}&ts=${Date.now()}`,
+          { force: true }
+        );
+        if (!Array.isArray(units) || units.length > 0) break;
+      }
+    }
+
+    return units;
   }
 
   function getProjectVentas({ force = false } = {}) {
@@ -912,6 +942,7 @@ async function openChecklistDocs(clId) {
 
 let __permits = null;
 let __permitsPromise = null;
+let __permitsLoaded = false;
 
 async function apiPermitsGetProject(noCache=false) {
   // ✅ Nueva ruta correcta según backend
@@ -930,11 +961,15 @@ async function apiPermitsGetProject(noCache=false) {
 }
 
 async function getProjectPermits({ force = false } = {}) {
-  if (!force && __permits) return __permits;
-  if (!force && __permitsPromise) return __permitsPromise;
+  // `null` es un resultado válido: significa que el proyecto todavía no ha
+  // inicializado permisos. Se cachea igual que un documento real y se comparte
+  // cualquier petición en curso, incluso cuando varios paneles fuerzan carga.
+  if (__permitsPromise) return __permitsPromise;
+  if (!force && __permitsLoaded) return __permits;
   __permitsPromise = apiPermitsGetProject(force)
     .then(result => {
       __permits = result;
+      __permitsLoaded = true;
       __permitsPromise = null;
       return result;
     })
@@ -13648,6 +13683,7 @@ function applyOpenFichaStateVisual(unitState = {}) {
   // Estado
   let unitsCache = [];
   let ventasMap = new Map(); // unitId -> venta
+  let unitsLoadVersion = 0;
   let selected = new Set();
   let fichaUnitId = null;
   let fichaMode = 'commercial';
@@ -14058,9 +14094,11 @@ function applyOpenFichaStateVisual(unitState = {}) {
   }
 
   // Carga ventas del proyecto y crea mapa por unidad
-  async function loadVentasMap({ force = false } = {}) {
+  async function loadVentasMap({ force = false, apply = true } = {}) {
     const ventas = await getProjectVentas({ force });
-    ventasMap = new Map((ventas||[]).map(v => [String(v.unitId), v]));
+    const nextMap = new Map((ventas||[]).map(v => [String(v.unitId), v]));
+    if (apply) ventasMap = nextMap;
+    return nextMap;
   }
 
   function fallenSaleDateLabel(value) {
@@ -14237,7 +14275,7 @@ let unassignedSettings = {
   color: '#0f172a'
 };
 
-async function loadCommercialFolders({ force = false } = {}) {
+async function loadCommercialFolders({ force = false, apply = true } = {}) {
   const data = await getProjectCommercialFolders({ force }).catch(() => ({
     folders: [],
     unassigned: {
@@ -14246,11 +14284,16 @@ async function loadCommercialFolders({ force = false } = {}) {
     }
   }));
 
-  foldersCache = Array.isArray(data) ? data : (data.folders || []);
-  unassignedSettings = data.unassigned || {
+  const nextFolders = Array.isArray(data) ? data : (data.folders || []);
+  const nextUnassigned = data.unassigned || {
     name: 'Sin carpeta',
     color: '#0f172a'
   };
+  if (apply) {
+    foldersCache = nextFolders;
+    unassignedSettings = nextUnassigned;
+  }
+  return { folders: nextFolders, unassigned: nextUnassigned };
 }
 
 function isCommercialFolderCollapsed(folderId) {
@@ -14306,6 +14349,7 @@ function deselectAllVisible() {
 
 
   async function loadUnits() {
+    const loadVersion = ++unitsLoadVersion;
     const estado = filtroEstado ? filtroEstado.value : '';
     const q = buscarInput ? buscarInput.value : '';
     const qEnc = encodeURIComponent(q||'');
@@ -14316,16 +14360,33 @@ function deselectAllVisible() {
     const unitsRequest = (!estado && !q)
       ? getProjectUnitsAll({ force: refreshCanonicalData })
       : apiGet(`/api/units?projectId=${id}&estado=${estado}&q=${qEnc}`);
-    const [units] = await Promise.all([
+    const [units, nextVentasMap, nextFolderData, nextResolvedKeys] = await Promise.all([
       unitsRequest,
-      loadVentasMap({ force: refreshCanonicalData }).catch(e => console.warn('ventas map err', e)),
-      loadCommercialFolders({ force: refreshCanonicalData }).catch(e => console.warn('folders err', e)),
+      loadVentasMap({ force: refreshCanonicalData, apply: false }).catch(e => {
+        console.warn('ventas map err', e);
+        return ventasMap;
+      }),
+      loadCommercialFolders({ force: refreshCanonicalData, apply: false }).catch(e => {
+        console.warn('folders err', e);
+        return { folders: foldersCache, unassigned: unassignedSettings };
+      }),
       getResolvedExpiryAlertKeys({ force: refreshCanonicalData })
-        .then(keys => { resolvedExpiryAlertKeys = keys; })
-        .catch(e => console.warn('resolved alerts err', e))
+        .catch(e => {
+          console.warn('resolved alerts err', e);
+          return resolvedExpiryAlertKeys;
+        })
     ]);
+
+    // Una búsqueda, cambio de filtro o refresco posterior ya está en marcha.
+    // La respuesta atrasada no debe vaciar ni repintar la vista actual.
+    if (loadVersion !== unitsLoadVersion) return;
+
     unitsCache = units;
     INSURANCE_UNITS_CACHE = units;
+    ventasMap = nextVentasMap;
+    foldersCache = nextFolderData.folders;
+    unassignedSettings = nextFolderData.unassigned;
+    resolvedExpiryAlertKeys = nextResolvedKeys;
 
     // KPIs
     const resumen = {

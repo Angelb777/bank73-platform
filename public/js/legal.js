@@ -80,6 +80,10 @@
     password.focus();
   }
 
+  // Mi cuenta reutiliza el mismo flujo de eliminación para mantener una sola
+  // confirmación, validación y llamada al backend en toda la plataforma.
+  window.AccountDeletion = Object.freeze({ open: openAccountDeletionDialog });
+
   function gateMarkup(status) {
     const root = document.createElement('div');
     root.className = 'legal-gate';

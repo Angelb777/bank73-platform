@@ -172,7 +172,9 @@ router.get('/', normalizeProjectParam, requireProjectAccess({ commercialOnlySale
 
     // OJO: ProjectPermit es 1 doc por proyecto (como tú lo creas)
     const pp = await ProjectPermit.findOne({ tenantKey, projectId }).lean();
-    if (!pp) return res.status(404).json({ error: 'not_initialized' });
+    // No tener todavía una plantilla aplicada es un estado válido del proyecto,
+    // no un recurso roto. El cliente interpreta `null` como "sin inicializar".
+    if (!pp) return res.json(null);
 
     return res.json(pp);
   } catch (e) {
