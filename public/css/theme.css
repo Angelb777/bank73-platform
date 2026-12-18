@@ -4318,10 +4318,18 @@ body.light-theme #cards .portfolio-card-summary-label {
   max-height: 280px;
 }
 
+#tab-resumen .summary-dashboard-grid .summary-phase-source-card .summary-chart-box {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 280px;
+  max-height: none;
+}
+
 #tab-resumen .summary-sales-monthly-card .summary-chart-box {
-  flex-basis: 270px;
-  height: 270px;
-  max-height: 270px;
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 270px;
+  max-height: none;
 }
 
 #tab-resumen .summary-cpp-bank-card .summary-chart-box,
