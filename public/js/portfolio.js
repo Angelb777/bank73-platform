@@ -12,6 +12,7 @@
   const filterModalBackdrop = document.getElementById('filterModalBackdrop');
   const filterPromoter = document.getElementById('filterPromoter');
   const filterStatus = document.getElementById('filterStatus');
+  const filterProjectOrigin = document.getElementById('filterProjectOrigin');
   const filterSort = document.getElementById('filterSort');
   const filterSoldOnly = document.getElementById('filterSoldOnly');
   const applyFiltersBtn = document.getElementById('applyFilters');
@@ -106,6 +107,25 @@
     });
   }
 
+  function syncProfileAverageSalePrice() {
+    const volume = numberOrNull(getProfileField('pp-developedVolume'));
+    const units = numberOrNull(getProfileField('pp-developedUnits'));
+    setProfileField('pp-averageProjectTicket', volume !== null && volume > 0 && units !== null && units > 0
+      ? formatProfileMoney(volume / units)
+      : '');
+  }
+
+  function bindProfileAverageSalePrice() {
+    ['pp-developedVolume', 'pp-developedUnits'].forEach(id => {
+      const input = document.getElementById(id);
+      if (!input || input.dataset.averageBound === '1') return;
+      input.dataset.averageBound = '1';
+      input.addEventListener('input', syncProfileAverageSalePrice);
+      input.addEventListener('blur', syncProfileAverageSalePrice);
+    });
+    syncProfileAverageSalePrice();
+  }
+
   const debounce = (fn, ms = 120) => {
     let t;
     return (...args) => {
@@ -144,6 +164,17 @@
           <label class="profile-company-primary" title="Usar esta sociedad por defecto"><input data-company-primary type="radio" name="pp-primary-company"> Sociedad principal</label>
           <button class="btn ghost profile-company-remove" data-remove-company type="button" title="Eliminar sociedad" aria-label="Eliminar sociedad">×</button>
         </div>
+        <div class="profile-company-details">
+          <div class="profile-company-details-title">Datos legales y laborales</div>
+          <label>Representante legal<input data-company-legal-representative="name" type="text" placeholder="Nombre completo"></label>
+          <label>Cédula o pasaporte<input data-company-legal-representative="cedula" type="text" placeholder="Identificación"></label>
+          <label>Aviso de operación<input data-company-operation-notice type="text" placeholder="Número o referencia"></label>
+          <label>Inscrita como empleadora en la CSS<select data-company-css-employer><option value="">No definido</option><option value="true">Sí</option><option value="false">No</option></select></label>
+        </div>
+        <div class="profile-company-shareholders">
+          <div class="profile-company-shareholders-head"><strong>Junta directiva</strong><button class="btn ghost" data-add-company-board-member type="button">+ Añadir directivo</button></div>
+          <div data-company-board-members></div>
+        </div>
         <div class="profile-company-shareholders">
           <div class="profile-company-shareholders-head"><strong>Junta accionarial</strong><button class="btn ghost" data-add-company-shareholder type="button">+ Añadir accionista</button></div>
           <div data-company-shareholders></div>
@@ -151,7 +182,12 @@
       row.querySelector('[data-company-name]').value = company.name || '';
       row.querySelector('[data-company-year]').value = company.incorporationYear ?? '';
       row.querySelector('[data-company-ruc]').value = company.ruc || '';
+      row.querySelector('[data-company-legal-representative="name"]').value = company.legalRepresentative?.name || '';
+      row.querySelector('[data-company-legal-representative="cedula"]').value = company.legalRepresentative?.cedula || '';
+      row.querySelector('[data-company-operation-notice]').value = company.operationNotice || '';
+      row.querySelector('[data-company-css-employer]').value = typeof company.cssEmployerRegistered === 'boolean' ? String(company.cssEmployerRegistered) : '';
       row.querySelector('[data-company-primary]').checked = !!company.isPrimary || (!rows.some(item => item.isPrimary) && index === 0);
+      row.querySelector('[data-company-board-members]').innerHTML = (company.boardMembers || []).map(profileCompanyBoardMemberRow).join('');
       const shareholders = Array.isArray(company.shareholders) ? company.shareholders : [];
       row.querySelector('[data-company-shareholders]').innerHTML = shareholders.map(profileCompanyShareholderRow).join('');
       container.appendChild(row);
@@ -167,6 +203,15 @@
     </div>`;
   }
 
+  function profileCompanyBoardMemberRow(item = {}) {
+    return `<div class="profile-board-row" data-company-board-member-row>
+      <label>Nombre<input data-company-board-member="name" value="${escapeHtml(item.name || '')}"></label>
+      <label>Cédula<input data-company-board-member="cedula" value="${escapeHtml(item.cedula || '')}"></label>
+      <label>Cargo<input data-company-board-member="position" value="${escapeHtml(item.position || '')}" placeholder="Presidente, secretario..."></label>
+      <button class="btn ghost profile-company-remove" data-remove-company-board-member type="button" aria-label="Eliminar directivo">×</button>
+    </div>`;
+  }
+
   function collectProfileCompanies() {
     const currentYear = new Date().getFullYear();
     const companies = Array.from(document.querySelectorAll('#pp-companies .profile-company-row')).map(row => ({
@@ -174,6 +219,19 @@
       name: row.querySelector('[data-company-name]')?.value.trim() || '',
       incorporationYear: numberOrNull(row.querySelector('[data-company-year]')?.value),
       ruc: row.querySelector('[data-company-ruc]')?.value.trim() || '',
+      legalRepresentative: {
+        name: row.querySelector('[data-company-legal-representative="name"]')?.value.trim() || '',
+        cedula: row.querySelector('[data-company-legal-representative="cedula"]')?.value.trim() || ''
+      },
+      boardMembers: Array.from(row.querySelectorAll('[data-company-board-member-row]')).map(member => ({
+        name: member.querySelector('[data-company-board-member="name"]')?.value.trim() || '',
+        cedula: member.querySelector('[data-company-board-member="cedula"]')?.value.trim() || '',
+        position: member.querySelector('[data-company-board-member="position"]')?.value.trim() || ''
+      })),
+      operationNotice: row.querySelector('[data-company-operation-notice]')?.value.trim() || '',
+      cssEmployerRegistered: row.querySelector('[data-company-css-employer]')?.value === ''
+        ? null
+        : row.querySelector('[data-company-css-employer]')?.value === 'true',
       shareholders: Array.from(row.querySelectorAll('[data-company-shareholder-row]')).map(shareholder => ({
         name: shareholder.querySelector('[data-company-shareholder="name"]')?.value.trim() || '',
         cedula: shareholder.querySelector('[data-company-shareholder="cedula"]')?.value.trim() || '',
@@ -187,6 +245,11 @@
     if (companies.length && !companies.some(company => company.isPrimary)) companies[0].isPrimary = true;
     for (const company of companies) {
       if (!company.ruc) throw new Error(`Indica el RUC de ${company.name}.`);
+      if (!company.legalRepresentative.name || !company.legalRepresentative.cedula) throw new Error(`Completa el representante legal y su identificación en ${company.name}.`);
+      if (!company.boardMembers.length) throw new Error(`Añade al menos un miembro de la junta directiva de ${company.name}.`);
+      if (company.boardMembers.some(item => !item.name || !item.cedula || !item.position)) throw new Error(`Completa nombre, cédula y cargo de la junta directiva de ${company.name}.`);
+      if (!company.operationNotice) throw new Error(`Indica el aviso de operación de ${company.name}.`);
+      if (typeof company.cssEmployerRegistered !== 'boolean') throw new Error(`Indica si ${company.name} está inscrita como empleadora en la CSS.`);
       if (!company.shareholders.length) throw new Error(`Añade al menos un accionista a ${company.name}.`);
       if (company.shareholders.some(item => !item.name || !item.cedula || !(item.percentage > 0) || item.percentage > 100)) {
         throw new Error(`Completa nombre, cédula y porcentaje de todos los accionistas de ${company.name}.`);
@@ -269,6 +332,7 @@
     setProfileField('pp-employeeCount', p.employeeCount);
     setProfileField('pp-notes', p.notes);
     bindProfileMoneyInputs();
+    bindProfileAverageSalePrice();
     updateProfileButton(data.promoterProfileCompletion || {});
   }
 
@@ -388,6 +452,7 @@
     const search = norm(searchInput?.value || '');
     const promoterId = filterPromoter?.value || '';
     const status = filterStatus?.value || '';
+    const projectOrigin = filterProjectOrigin?.value || '';
     const soldOnly = filterSoldOnly?.checked;
 
     let filtered = list;
@@ -408,6 +473,10 @@
 
     if (status) {
       filtered = filtered.filter(p => normalizeProjectStatus(p.status) === status);
+    }
+
+    if (projectOrigin) {
+      filtered = filtered.filter(p => String(p.projectOrigin || 'new') === projectOrigin);
     }
 
     if (soldOnly) {
@@ -463,6 +532,7 @@
             <div class="portfolio-card-pills">
               ${statusBadge(p.status)}
               ${typeText ? `<span class="portfolio-type-pill">${typeText}</span>` : ''}
+              ${p.projectOrigin === 'repossessed' ? '<span class="portfolio-type-pill">Reposeído</span>' : ''}
             </div>
           </div>
         <div class="portfolio-card-meta">
@@ -483,10 +553,391 @@
           </div>
           <div class="portfolio-card-actions">
             <a class="btn portfolio-card-open" href="/project?id=${encodeURIComponent(p._id)}&ref=portfolio">Abrir</a>
+            ${role === 'promoter' ? `<button class="btn portfolio-card-edit" type="button" data-edit-portfolio-project="${escapeHtml(p._id)}" aria-label="Editar ${escapeHtml(p.name || 'proyecto')}">Editar</button>` : ''}
           </div>
         </div>
       </article>
     `;
+  }
+
+  let portfolioEditorMap = null;
+  let portfolioEditorMarker = null;
+  let portfolioEditorGeocoder = null;
+  let portfolioEditorAutocomplete = null;
+  let portfolioEditorBoundary = null;
+  let portfolioEditorDrawing = false;
+  let portfolioEditorProject = null;
+
+  const projectEditorTypes = [
+    'Residencial unifamiliar', 'Viviendas adosadas (dÃºplex)', 'Edificio de apartamentos',
+    'Comercial', 'Mixto', 'Residencial vertical PH', 'Residencial horizontal',
+    'Lotes unifamiliares', 'Lotes, adosados y dÃºplex PH', 'Otro'
+  ];
+
+  function companyReference(company = {}) {
+    return String(company.companyId || company._id || '').trim();
+  }
+
+  function promoterProfileCompanies() {
+    return Array.isArray(promoterProfileState?.promoterProfile?.companies)
+      ? promoterProfileState.promoterProfile.companies
+      : [];
+  }
+
+  function normalizedCompanyRuc(value) {
+    return norm(value).replace(/[^a-z0-9]/g, '');
+  }
+
+  function findEditorCompany(legal = {}) {
+    const companies = promoterProfileCompanies();
+    const companyId = String(legal.promoterCompanyId || '').trim();
+    if (companyId) {
+      const byId = companies.find(company => companyReference(company) === companyId);
+      if (byId) return byId;
+    }
+    const ruc = normalizedCompanyRuc(legal.promoterRuc);
+    if (ruc) {
+      const byRuc = companies.find(company => normalizedCompanyRuc(company.ruc) === ruc);
+      if (byRuc) return byRuc;
+    }
+    const name = norm(legal.promoterLegalName);
+    return name ? companies.find(company => norm(company.name) === name) || null : null;
+  }
+
+  function ensurePortfolioProjectEditor() {
+    if (document.getElementById('portfolioProjectEditorBackdrop')) return;
+    const backdrop = document.createElement('div');
+    backdrop.id = 'portfolioProjectEditorBackdrop';
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal portfolio-project-editor" role="dialog" aria-modal="true" aria-labelledby="portfolioProjectEditorTitle">
+        <div class="project-editor-header">
+          <div><h3 id="portfolioProjectEditorTitle" style="margin:0;">Editar proyecto</h3><div class="small muted">Los datos de la sociedad proceden de Mi cuenta</div></div>
+          <button class="btn ghost" type="button" data-close-portfolio-editor aria-label="Cerrar">Ã—</button>
+        </div>
+        <div class="project-editor-body">
+          <section class="project-editor-section">
+            <h4>Datos generales</h4>
+            <div class="project-editor-grid">
+              <label>Nombre<input id="portfolioEditName" maxlength="200"></label>
+              <label>Estado<select id="portfolioEditStatus"><option value="EN_CURSO">EN_CURSO</option><option value="PAUSADO">PAUSADO</option><option value="FINALIZADO">FINALIZADO</option></select></label>
+              <label>Tipo de proyecto<select id="portfolioEditType"><option value="">No definido</option>${projectEditorTypes.map(type => `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`).join('')}</select></label>
+              <label>Origen del activo<select id="portfolioEditOrigin"><option value="new">Proyecto nuevo</option><option value="repossessed">Activo reposeÃ­do</option></select></label>
+              <label>RÃ©gimen de propiedad<select id="portfolioEditRegime"><option value="">No definido</option><option value="horizontal_property">Propiedad Horizontal (PH)</option><option value="individual_without_association">Finca individual sin AsociaciÃ³n</option><option value="individual_with_residents_association">Finca individual con AsociaciÃ³n de Residentes</option><option value="undetermined">Pendiente de definir</option></select></label>
+              <label class="wide">DescripciÃ³n<textarea id="portfolioEditDescription" rows="4" maxlength="20000"></textarea></label>
+            </div>
+          </section>
+          <section class="project-editor-section">
+            <h4>UbicaciÃ³n</h4>
+            <div class="project-editor-grid">
+              <label class="wide">Buscar otra direcciÃ³n<div id="portfolioEditAutocompleteHost"></div><input id="portfolioEditLocation" placeholder="DirecciÃ³n completa"></label>
+              <label>Provincia<input id="portfolioEditProvince"></label>
+              <label>Distrito<input id="portfolioEditDistrict"></label>
+              <label>Corregimiento<input id="portfolioEditCorregimiento"></label>
+              <input id="portfolioEditCity" type="hidden"><input id="portfolioEditPlaceId" type="hidden"><input id="portfolioEditLat" type="hidden"><input id="portfolioEditLng" type="hidden">
+              <div id="portfolioEditMap" class="project-editor-map">Cargando mapaâ€¦</div>
+              <div class="project-editor-map-tools">
+                <button id="portfolioEditDrawBoundary" class="btn ghost" type="button">Dibujar finca madre</button>
+                <button id="portfolioEditFinishBoundary" class="btn" type="button" disabled>Finalizar perÃ­metro</button>
+                <button id="portfolioEditClearBoundary" class="btn ghost" type="button" disabled>Eliminar perÃ­metro</button>
+                <span id="portfolioEditMapStatus" class="small muted">La direcciÃ³n y el perÃ­metro se pueden modificar.</span>
+              </div>
+            </div>
+          </section>
+          <section class="project-editor-section">
+            <h4>Sociedad y datos legales</h4>
+            <div class="project-editor-grid">
+              <label class="wide">Sociedad promotora<select id="portfolioEditCompany"></select></label>
+              <div id="portfolioEditCompanySummary" class="project-editor-company-summary"></div>
+              <label>Tipo de garantÃ­a<select id="portfolioEditGuarantee"><option value="">No definida / No aplica</option><option value="trust">Fideicomiso</option><option value="mortgage">Hipoteca</option><option value="antichresis">Anticresis</option></select></label>
+              <label id="portfolioEditTrustLabel" hidden>Fideicomiso<input id="portfolioEditTrustName"></label>
+            </div>
+          </section>
+        </div>
+        <div class="project-editor-footer">
+          <button class="btn ghost" type="button" data-close-portfolio-editor>Cancelar</button>
+          <button id="portfolioEditSave" class="btn" type="button">Guardar cambios</button>
+        </div>
+      </div>`;
+    document.body.appendChild(backdrop);
+    const close = () => backdrop.classList.remove('show');
+    backdrop.addEventListener('click', event => {
+      if (event.target === backdrop || event.target.closest('[data-close-portfolio-editor]')) close();
+    });
+    document.getElementById('portfolioEditCompany')?.addEventListener('change', renderPortfolioEditorCompany);
+    document.getElementById('portfolioEditGuarantee')?.addEventListener('change', syncPortfolioEditorGuarantee);
+    document.getElementById('portfolioEditDrawBoundary')?.addEventListener('click', startPortfolioEditorBoundary);
+    document.getElementById('portfolioEditFinishBoundary')?.addEventListener('click', finishPortfolioEditorBoundary);
+    document.getElementById('portfolioEditClearBoundary')?.addEventListener('click', clearPortfolioEditorBoundary);
+    document.getElementById('portfolioEditSave')?.addEventListener('click', savePortfolioProjectEditor);
+  }
+
+  function renderPortfolioEditorCompany() {
+    const select = document.getElementById('portfolioEditCompany');
+    const summary = document.getElementById('portfolioEditCompanySummary');
+    const company = promoterProfileCompanies().find(item => companyReference(item) === select?.value);
+    if (!summary) return;
+    if (!company) {
+      summary.innerHTML = '<span class="muted">Selecciona una sociedad de tu perfil. Si falta alguna, crÃ©ala primero desde Mi cuenta.</span>';
+      return;
+    }
+    const board = (company.boardMembers || []).map(item => `<li>${escapeHtml(item.name || 'Sin nombre')} â€” ${escapeHtml(item.position || 'Sin cargo')}</li>`).join('') || '<li>Pendiente de completar</li>';
+    const shareholders = (company.shareholders || []).map(item => `<li>${escapeHtml(item.name || 'Sin nombre')} â€” ${escapeHtml(String(item.percentage ?? 0))}%</li>`).join('') || '<li>Pendiente de completar</li>';
+    summary.innerHTML = `<dl>
+      <div><dt>RUC</dt><dd>${escapeHtml(company.ruc || 'Pendiente')}</dd></div>
+      <div><dt>Representante legal</dt><dd>${escapeHtml(company.legalRepresentative?.name || 'Pendiente')}<br><span class="small muted">${escapeHtml(company.legalRepresentative?.cedula || '')}</span></dd></div>
+      <div><dt>Junta directiva</dt><dd><ul class="project-editor-list">${board}</ul></dd></div>
+      <div><dt>Accionistas</dt><dd><ul class="project-editor-list">${shareholders}</ul></dd></div>
+    </dl><div class="small muted" style="margin-top:10px;">Para modificar estos datos corporativos, utiliza Mi cuenta.</div>`;
+  }
+
+  function syncPortfolioEditorGuarantee() {
+    const isTrust = document.getElementById('portfolioEditGuarantee')?.value === 'trust';
+    const label = document.getElementById('portfolioEditTrustLabel');
+    if (label) label.hidden = !isTrust;
+    if (!isTrust) document.getElementById('portfolioEditTrustName').value = '';
+  }
+
+  function portfolioEditorBoundaryPath() {
+    return portfolioEditorBoundary?.getPath?.().getArray?.() || [];
+  }
+
+  function portfolioEditorBoundaryGeoJson() {
+    const points = portfolioEditorBoundaryPath();
+    if (points.length < 3) return null;
+    const ring = points.map(point => [point.lng(), point.lat()]);
+    ring.push([...ring[0]]);
+    return { type: 'Polygon', coordinates: [ring] };
+  }
+
+  function updatePortfolioEditorBoundaryControls(message = '') {
+    const count = portfolioEditorBoundaryPath().length;
+    const draw = document.getElementById('portfolioEditDrawBoundary');
+    const finish = document.getElementById('portfolioEditFinishBoundary');
+    const clear = document.getElementById('portfolioEditClearBoundary');
+    if (draw) draw.textContent = portfolioEditorDrawing ? 'Dibujandoâ€¦' : (count ? 'Redibujar finca madre' : 'Dibujar finca madre');
+    if (finish) finish.disabled = !portfolioEditorDrawing || count < 3;
+    if (clear) clear.disabled = !count;
+    const status = document.getElementById('portfolioEditMapStatus');
+    if (status) status.textContent = message || (count >= 3 ? `PerÃ­metro definido con ${count} vÃ©rtices.` : portfolioEditorDrawing ? `Marca al menos tres vÃ©rtices (${count}/3).` : 'La direcciÃ³n y el perÃ­metro se pueden modificar.');
+  }
+
+  function clearPortfolioEditorBoundary() {
+    portfolioEditorBoundary?.setMap(null);
+    portfolioEditorBoundary = null;
+    portfolioEditorDrawing = false;
+    updatePortfolioEditorBoundaryControls();
+  }
+
+  function ensurePortfolioEditorBoundary() {
+    if (portfolioEditorBoundary || !portfolioEditorMap) return portfolioEditorBoundary;
+    portfolioEditorBoundary = new google.maps.Polygon({ map: portfolioEditorMap, paths: [], editable: true, strokeColor: '#2563eb', strokeWeight: 3, fillColor: '#3b82f6', fillOpacity: .22 });
+    const path = portfolioEditorBoundary.getPath();
+    ['insert_at', 'remove_at', 'set_at'].forEach(eventName => path.addListener(eventName, () => updatePortfolioEditorBoundaryControls()));
+    return portfolioEditorBoundary;
+  }
+
+  function startPortfolioEditorBoundary() {
+    clearPortfolioEditorBoundary();
+    ensurePortfolioEditorBoundary();
+    portfolioEditorDrawing = true;
+    updatePortfolioEditorBoundaryControls('Pulsa sobre el mapa para marcar cada vÃ©rtice de la finca madre.');
+  }
+
+  function finishPortfolioEditorBoundary() {
+    if (portfolioEditorBoundaryPath().length < 3) return;
+    portfolioEditorDrawing = false;
+    updatePortfolioEditorBoundaryControls();
+  }
+
+  function setPortfolioEditorCoordinates(position) {
+    const lat = typeof position?.lat === 'function' ? position.lat() : Number(position?.lat);
+    const lng = typeof position?.lng === 'function' ? position.lng() : Number(position?.lng);
+    document.getElementById('portfolioEditLat').value = Number.isFinite(lat) ? String(lat) : '';
+    document.getElementById('portfolioEditLng').value = Number.isFinite(lng) ? String(lng) : '';
+    if (Number.isFinite(lat) && Number.isFinite(lng) && portfolioEditorMarker) {
+      portfolioEditorMarker.setPosition({ lat, lng });
+      portfolioEditorMarker.setVisible(true);
+    }
+  }
+
+  function applyPortfolioEditorPlace(place, { keepViewport = false } = {}) {
+    const components = place?.address_components || place?.addressComponents || [];
+    const address = String(place?.formatted_address || place?.formattedAddress || place?.displayName || '').trim();
+    if (address) document.getElementById('portfolioEditLocation').value = address;
+    document.getElementById('portfolioEditProvince').value = googleAddressComponent(components, 'administrative_area_level_1');
+    document.getElementById('portfolioEditDistrict').value = googleAddressComponent(components, 'administrative_area_level_2');
+    document.getElementById('portfolioEditCorregimiento').value = googleAddressComponent(components, 'administrative_area_level_3', 'sublocality_level_1', 'locality');
+    document.getElementById('portfolioEditCity').value = googleAddressComponent(components, 'locality', 'postal_town');
+    document.getElementById('portfolioEditPlaceId').value = String(place?.place_id || place?.id || '');
+    const location = place?.geometry?.location || place?.location;
+    const viewport = place?.geometry?.viewport || place?.viewport;
+    if (location) {
+      setPortfolioEditorCoordinates(location);
+      if (!keepViewport && viewport) portfolioEditorMap?.fitBounds(viewport);
+      else { portfolioEditorMap?.panTo(location); portfolioEditorMap?.setZoom(17); }
+    }
+  }
+
+  async function reverseGeocodePortfolioEditor(position) {
+    setPortfolioEditorCoordinates(position);
+    if (!portfolioEditorGeocoder) return;
+    try {
+      const { results } = await portfolioEditorGeocoder.geocode({ location: position });
+      if (results?.[0]) applyPortfolioEditorPlace(results[0], { keepViewport: true });
+    } catch (error) {
+      console.warn('No se pudo completar la direcciÃ³n del proyecto', error);
+    }
+  }
+
+  async function initializePortfolioEditorMap(project = {}) {
+    const mapElement = document.getElementById('portfolioEditMap');
+    if (!mapElement) return;
+    try {
+      if (!portfolioEditorMap) {
+        const config = await API.get('/api/projects/config/maps');
+        const apiKey = String(config?.googleMapsBrowserApiKey || '').trim();
+        if (!apiKey) throw new Error('Google Maps pendiente de configuraciÃ³n');
+        await loadBank73GoogleMaps(apiKey);
+        mapElement.textContent = '';
+        portfolioEditorMap = new google.maps.Map(mapElement, { center: PANAMA_MAP_CENTER, zoom: 8, mapTypeControl: false, streetViewControl: false });
+        portfolioEditorMarker = new google.maps.Marker({ map: portfolioEditorMap, draggable: true, visible: false });
+        const { Geocoder } = await google.maps.importLibrary('geocoding');
+        portfolioEditorGeocoder = new Geocoder();
+        const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+        portfolioEditorAutocomplete = new PlaceAutocompleteElement();
+        portfolioEditorAutocomplete.placeholder = 'Buscar otra direcciÃ³n en PanamÃ¡';
+        portfolioEditorAutocomplete.includedRegionCodes = ['pa'];
+        document.getElementById('portfolioEditAutocompleteHost')?.replaceChildren(portfolioEditorAutocomplete);
+        portfolioEditorAutocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
+          const place = placePrediction.toPlace();
+          await place.fetchFields({ fields: ['addressComponents', 'displayName', 'formattedAddress', 'id', 'location', 'viewport'] });
+          applyPortfolioEditorPlace(place);
+        });
+        portfolioEditorMarker.addListener('dragend', event => reverseGeocodePortfolioEditor(event.latLng));
+        portfolioEditorMap.addListener('click', event => {
+          if (portfolioEditorDrawing) {
+            ensurePortfolioEditorBoundary()?.getPath().push(event.latLng);
+            updatePortfolioEditorBoundaryControls();
+          } else reverseGeocodePortfolioEditor(event.latLng);
+        });
+      }
+      clearPortfolioEditorBoundary();
+      const bounds = new google.maps.LatLngBounds();
+      const lat = Number(project.coordinates?.lat);
+      const lng = Number(project.coordinates?.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        setPortfolioEditorCoordinates({ lat, lng });
+        bounds.extend({ lat, lng });
+      } else portfolioEditorMarker?.setVisible(false);
+      const ring = project.parentParcelBoundary?.coordinates?.[0] || [];
+      const path = ring.slice(0, -1).map(point => ({ lat: Number(point[1]), lng: Number(point[0]) })).filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lng));
+      if (path.length >= 3) {
+        portfolioEditorBoundary = new google.maps.Polygon({ map: portfolioEditorMap, paths: path, editable: true, strokeColor: '#2563eb', strokeWeight: 3, fillColor: '#3b82f6', fillOpacity: .22 });
+        const polygonPath = portfolioEditorBoundary.getPath();
+        ['insert_at', 'remove_at', 'set_at'].forEach(eventName => polygonPath.addListener(eventName, () => updatePortfolioEditorBoundaryControls()));
+        path.forEach(point => bounds.extend(point));
+      }
+      if (!bounds.isEmpty()) portfolioEditorMap.fitBounds(bounds, 60);
+      else { portfolioEditorMap.setCenter(PANAMA_MAP_CENTER); portfolioEditorMap.setZoom(8); }
+      updatePortfolioEditorBoundaryControls();
+      setTimeout(() => google.maps.event.trigger(portfolioEditorMap, 'resize'), 0);
+    } catch (error) {
+      console.error('[Portfolio project editor map]', error);
+      mapElement.textContent = 'No se pudo cargar Google Maps. La direcciÃ³n sigue siendo editable.';
+    }
+  }
+
+  async function openPortfolioProjectEditor(projectId) {
+    if (role !== 'promoter' || !projectId) return;
+    ensurePortfolioProjectEditor();
+    const backdrop = document.getElementById('portfolioProjectEditorBackdrop');
+    backdrop.classList.add('show');
+    try {
+      const [project] = await Promise.all([
+        API.get(`/api/projects/${encodeURIComponent(projectId)}`),
+        promoterProfileState ? Promise.resolve(promoterProfileState) : loadPromoterProfile()
+      ]);
+      portfolioEditorProject = project;
+      const legal = project.legalData || {};
+      const fields = {
+        portfolioEditName: project.name || '', portfolioEditDescription: project.description || '',
+        portfolioEditStatus: normalizeProjectStatus(project.status), portfolioEditType: project.projectType || project.tipoProyecto || '',
+        portfolioEditOrigin: project.projectOrigin || 'new', portfolioEditRegime: project.propertyRegime || '',
+        portfolioEditLocation: project.location || project.address || '', portfolioEditProvince: project.province || '',
+        portfolioEditDistrict: project.district || '', portfolioEditCorregimiento: project.corregimiento || '',
+        portfolioEditCity: project.city || '', portfolioEditPlaceId: project.googlePlaceId || '',
+        portfolioEditLat: project.coordinates?.lat ?? '', portfolioEditLng: project.coordinates?.lng ?? '',
+        portfolioEditGuarantee: legal.guaranteeType || (legal.trustApplies ? 'trust' : ''), portfolioEditTrustName: legal.trustName || ''
+      };
+      Object.entries(fields).forEach(([id, value]) => { const element = document.getElementById(id); if (element) element.value = value; });
+      const companies = promoterProfileCompanies();
+      const companySelect = document.getElementById('portfolioEditCompany');
+      companySelect.innerHTML = '<option value="">Selecciona una sociedad</option>' + companies.map(company => `<option value="${escapeHtml(companyReference(company))}">${escapeHtml(company.name || 'Sociedad sin nombre')} â€” ${escapeHtml(company.ruc || 'sin RUC')}</option>`).join('');
+      const linkedCompany = findEditorCompany(legal);
+      companySelect.value = linkedCompany ? companyReference(linkedCompany) : '';
+      renderPortfolioEditorCompany();
+      syncPortfolioEditorGuarantee();
+      await initializePortfolioEditorMap(project);
+    } catch (error) {
+      backdrop.classList.remove('show');
+      alert(error.message || 'No se pudo abrir el editor del proyecto.');
+    }
+  }
+
+  async function savePortfolioProjectEditor() {
+    const project = portfolioEditorProject;
+    const company = promoterProfileCompanies().find(item => companyReference(item) === document.getElementById('portfolioEditCompany')?.value);
+    if (!project?._id) return;
+    if (!company) return alert('Selecciona una sociedad promotora de Mi cuenta.');
+    const name = document.getElementById('portfolioEditName')?.value.trim();
+    if (!name) return alert('El nombre del proyecto es obligatorio.');
+    const guaranteeType = document.getElementById('portfolioEditGuarantee')?.value || '';
+    const saveButton = document.getElementById('portfolioEditSave');
+    saveButton.disabled = true;
+    try {
+      const lat = Number(document.getElementById('portfolioEditLat')?.value);
+      const lng = Number(document.getElementById('portfolioEditLng')?.value);
+      const existingLegal = project.legalData || {};
+      await API.put(`/api/projects/${encodeURIComponent(project._id)}`, {
+        name,
+        description: document.getElementById('portfolioEditDescription')?.value.trim() || '',
+        status: document.getElementById('portfolioEditStatus')?.value || 'EN_CURSO',
+        projectType: document.getElementById('portfolioEditType')?.value || '',
+        projectOrigin: document.getElementById('portfolioEditOrigin')?.value || 'new',
+        propertyRegime: document.getElementById('portfolioEditRegime')?.value || '',
+        location: {
+          text: document.getElementById('portfolioEditLocation')?.value.trim() || '',
+          address: document.getElementById('portfolioEditLocation')?.value.trim() || '',
+          province: document.getElementById('portfolioEditProvince')?.value.trim() || '',
+          district: document.getElementById('portfolioEditDistrict')?.value.trim() || '',
+          corregimiento: document.getElementById('portfolioEditCorregimiento')?.value.trim() || '',
+          city: document.getElementById('portfolioEditCity')?.value.trim() || '',
+          googlePlaceId: document.getElementById('portfolioEditPlaceId')?.value.trim() || '',
+          coordinates: { lat: Number.isFinite(lat) ? lat : null, lng: Number.isFinite(lng) ? lng : null }
+        },
+        parentParcelBoundary: portfolioEditorBoundaryGeoJson(),
+        legalData: {
+          ...existingLegal,
+          promoterEntryMode: 'registered',
+          promoterCompanyId: companyReference(company),
+          promoterLegalName: company.name || '',
+          promoterRuc: company.ruc || '',
+          legalRepresentative: company.legalRepresentative || {},
+          boardMembers: company.boardMembers || [],
+          shareholders: company.shareholders || [],
+          guaranteeType,
+          trustApplies: guaranteeType === 'trust',
+          trustName: guaranteeType === 'trust' ? (document.getElementById('portfolioEditTrustName')?.value.trim() || '') : ''
+        }
+      });
+      document.getElementById('portfolioProjectEditorBackdrop')?.classList.remove('show');
+      await loadList();
+    } catch (error) {
+      alert(error.message || 'No se pudo guardar el proyecto.');
+    } finally {
+      saveButton.disabled = false;
+    }
   }
 
   async function openPortfolioSecureFile(url) {
@@ -591,6 +1042,13 @@
   }
 
   container?.addEventListener('click', event => {
+    const editButton = event.target.closest('[data-edit-portfolio-project]');
+    if (editButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      openPortfolioProjectEditor(editButton.dataset.editPortfolioProject);
+      return;
+    }
     const button = event.target.closest('[data-review-disbursements]');
     if (!button) return;
     event.preventDefault();
@@ -657,6 +1115,7 @@
     clearFiltersBtn.addEventListener('click', () => {
       if (filterPromoter) filterPromoter.value = '';
       if (filterStatus) filterStatus.value = '';
+      if (filterProjectOrigin) filterProjectOrigin.value = '';
       if (filterSort) filterSort.value = 'updatedAt_desc';
       if (filterSoldOnly) filterSoldOnly.checked = false;
       applyAllFilters();
@@ -673,6 +1132,10 @@
 
   if (filterStatus) {
     filterStatus.addEventListener('change', () => applyAllFilters());
+  }
+
+  if (filterProjectOrigin) {
+    filterProjectOrigin.addEventListener('change', () => applyAllFilters());
   }
 
   if (filterSort) {
@@ -699,6 +1162,8 @@
   const createBoardMembers = document.getElementById('createBoardMembers');
   const createShareholders = document.getElementById('createShareholders');
   const createHousingModels = document.getElementById('createHousingModels');
+  const createStreets = document.getElementById('createStreets');
+  const createLots = document.getElementById('createLots');
   const createFinancePhases = document.getElementById('createFinancePhases');
   const createDatoUnicoFileInput = document.getElementById('createDatoUnicoFile');
   const createDatoUnicoFileName = document.getElementById('createDatoUnicoFileName');
@@ -719,6 +1184,279 @@
   let createManualTotalUnitsSnapshot = '';
   const createFinanceImportFiles = new Map();
   let isCreatingProject = false;
+  let createLocationMap = null;
+  let createLocationMarker = null;
+  let createLocationAutocomplete = null;
+  let createLocationGeocoder = null;
+  let createParcelPolygon = null;
+  let createParcelDrawing = false;
+  let suppressCreateLocationInput = false;
+  const PANAMA_MAP_CENTER = { lat: 8.9824, lng: -79.5199 };
+  let createTrustCatalogLoaded = false;
+
+  function setCreateLocationMessage(message, { error = false } = {}) {
+    const help = document.getElementById('pLocationMapHelp');
+    if (!help) return;
+    help.textContent = message;
+    help.classList.toggle('is-error', error);
+  }
+
+  function googleAddressComponent(components, ...types) {
+    for (const type of types) {
+      const match = (components || []).find(item => item.types?.includes(type));
+      if (match) return match.long_name || match.longText || '';
+    }
+    return '';
+  }
+
+  function setCreateLocationCoordinates(position) {
+    const lat = typeof position?.lat === 'function' ? position.lat() : Number(position?.lat);
+    const lng = typeof position?.lng === 'function' ? position.lng() : Number(position?.lng);
+    const latInput = document.getElementById('pLocationLat');
+    const lngInput = document.getElementById('pLocationLng');
+    if (latInput) latInput.value = Number.isFinite(lat) ? String(lat) : '';
+    if (lngInput) lngInput.value = Number.isFinite(lng) ? String(lng) : '';
+    if (Number.isFinite(lat) && Number.isFinite(lng) && createLocationMarker) {
+      const next = { lat, lng };
+      createLocationMarker.setPosition(next);
+      createLocationMarker.setVisible(true);
+      createLocationMap?.panTo(next);
+    }
+  }
+
+  function createParcelPath() {
+    return createParcelPolygon?.getPath?.().getArray?.() || [];
+  }
+
+  function createParentParcelBoundary() {
+    const points = createParcelPath();
+    if (points.length < 3) return null;
+    const ring = points.map(point => [point.lng(), point.lat()]);
+    ring.push([...ring[0]]);
+    return { type: 'Polygon', coordinates: [ring] };
+  }
+
+  function updateCreateParcelControls(message = '') {
+    const draw = document.getElementById('pDrawParcelBoundary');
+    const finish = document.getElementById('pFinishParcelBoundary');
+    const clear = document.getElementById('pClearParcelBoundary');
+    const status = document.getElementById('pParcelBoundaryStatus');
+    const count = createParcelPath().length;
+    if (draw) {
+      draw.classList.toggle('is-active', createParcelDrawing);
+      draw.textContent = createParcelDrawing ? 'Dibujando…' : (count ? 'Redibujar finca madre' : 'Dibujar finca madre');
+    }
+    if (finish) finish.disabled = !createParcelDrawing || count < 3;
+    if (clear) clear.disabled = !count;
+    if (status) status.textContent = message || (count >= 3
+      ? `Perímetro definido con ${count} vértices. Puedes arrastrarlos para ajustarlo.`
+      : createParcelDrawing
+        ? `Marca al menos tres vértices sobre el mapa (${count}/3).`
+        : 'Opcional: delimita la finca madre pulsando sus vértices sobre el mapa.');
+  }
+
+  function clearCreateParcelBoundary() {
+    createParcelPolygon?.setMap(null);
+    createParcelPolygon = null;
+    createParcelDrawing = false;
+    updateCreateParcelControls();
+  }
+
+  function ensureCreateParcelPolygon() {
+    if (createParcelPolygon || !createLocationMap) return createParcelPolygon;
+    createParcelPolygon = new google.maps.Polygon({
+      map: createLocationMap,
+      paths: [],
+      editable: true,
+      draggable: false,
+      strokeColor: '#2563eb',
+      strokeOpacity: 1,
+      strokeWeight: 3,
+      fillColor: '#3b82f6',
+      fillOpacity: 0.22
+    });
+    const path = createParcelPolygon.getPath();
+    ['insert_at', 'remove_at', 'set_at'].forEach(eventName => path.addListener(eventName, () => updateCreateParcelControls()));
+    return createParcelPolygon;
+  }
+
+  function startCreateParcelDrawing() {
+    clearCreateParcelBoundary();
+    ensureCreateParcelPolygon();
+    createParcelDrawing = true;
+    updateCreateParcelControls('Pulsa sobre el mapa para marcar cada vértice de la finca madre.');
+  }
+
+  function finishCreateParcelDrawing() {
+    if (createParcelPath().length < 3) return;
+    createParcelDrawing = false;
+    createParcelPolygon?.setEditable(true);
+    updateCreateParcelControls();
+  }
+
+  function applyCreateGooglePlace(place, { keepViewport = false } = {}) {
+    if (!place) return;
+    const components = place.address_components || place.addressComponents || [];
+    const formattedAddress = String(place.formatted_address || place.formattedAddress || place.displayName || place.name || '').trim();
+    const input = document.getElementById('pLocation');
+    suppressCreateLocationInput = true;
+    if (input && formattedAddress) {
+      input.value = formattedAddress;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const values = {
+      pLocationProvince: googleAddressComponent(components, 'administrative_area_level_1'),
+      pLocationDistrict: googleAddressComponent(components, 'administrative_area_level_2'),
+      pLocationCorregimiento: googleAddressComponent(components, 'administrative_area_level_3', 'sublocality_level_1', 'locality'),
+      pLocationCity: googleAddressComponent(components, 'locality', 'postal_town'),
+      pLocationPlaceId: String(place.place_id || place.id || '')
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const field = document.getElementById(id);
+      if (field) field.value = value;
+    });
+    suppressCreateLocationInput = false;
+
+    const location = place.geometry?.location || place.location;
+    const viewport = place.geometry?.viewport || place.viewport;
+    if (location) {
+      setCreateLocationCoordinates(location);
+      if (!keepViewport && viewport) createLocationMap?.fitBounds(viewport);
+      else createLocationMap?.setZoom(17);
+    }
+    setCreateLocationMessage('Ubicación obtenida de Google. Puedes corregir los datos administrativos o mover el marcador.');
+  }
+
+  async function reverseGeocodeCreateLocation(position) {
+    setCreateLocationCoordinates(position);
+    if (!createLocationGeocoder) {
+      setCreateLocationMessage('Coordenadas guardadas. Puedes completar la dirección manualmente.');
+      return;
+    }
+    setCreateLocationMessage('Buscando la dirección más cercana…');
+    try {
+      const { results } = await createLocationGeocoder.geocode({ location: position });
+      if (results?.[0]) applyCreateGooglePlace(results[0], { keepViewport: true });
+      else setCreateLocationMessage('Coordenadas guardadas; Google no encontró una dirección cercana.');
+    } catch (error) {
+      console.error('[Google Geocoding]', error);
+      setCreateLocationMessage('Coordenadas guardadas; completa o corrige la dirección manualmente.', { error: true });
+    }
+  }
+
+  function loadBank73GoogleMaps(apiKey) {
+    if (window.google?.maps?.importLibrary) return Promise.resolve(window.google.maps);
+    if (window.__bank73GoogleMapsPromise) return window.__bank73GoogleMapsPromise;
+    window.__bank73GoogleMapsPromise = new Promise((resolve, reject) => {
+      const callbackName = '__bank73GoogleMapsReady';
+      const previousAuthFailure = window.gm_authFailure;
+      window.gm_authFailure = () => {
+        window.__bank73GoogleMapsPromise = null;
+        const mapElement = document.getElementById('pLocationMap');
+        if (mapElement) {
+          mapElement.replaceChildren(document.createTextNode('Google Maps no está disponible: la clave necesita facturación y autorización para este dominio.'));
+          mapElement.classList.add('is-unavailable');
+        }
+        setCreateLocationMessage('Activa la facturación de Google Maps Platform y autoriza este dominio en la clave configurada.', { error: true });
+        reject(new Error('Google Maps rechazó la clave del navegador (facturación o restricciones)'));
+        if (typeof previousAuthFailure === 'function') previousAuthFailure();
+      };
+      window[callbackName] = () => {
+        delete window[callbackName];
+        resolve(window.google.maps);
+      };
+      const script = document.createElement('script');
+      script.async = true;
+      script.defer = true;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=es&region=PA&loading=async&callback=${callbackName}`;
+      script.onerror = () => {
+        delete window[callbackName];
+        window.__bank73GoogleMapsPromise = null;
+        reject(new Error('No se pudo cargar Google Maps'));
+      };
+      document.head.appendChild(script);
+    });
+    return window.__bank73GoogleMapsPromise;
+  }
+
+  async function initializeCreateLocationMap() {
+    const mapElement = document.getElementById('pLocationMap');
+    const addressInput = document.getElementById('pLocation');
+    const autocompleteHost = document.getElementById('pLocationAutocompleteHost');
+    if (!mapElement || !addressInput || !autocompleteHost) return;
+    if (createLocationMap) {
+      window.google?.maps?.event?.trigger(createLocationMap, 'resize');
+      return;
+    }
+    try {
+      const config = await API.get('/api/projects/config/maps');
+      const apiKey = String(config?.googleMapsBrowserApiKey || '').trim();
+      if (!apiKey) {
+        mapElement.textContent = 'Google Maps pendiente de configuración. Puedes introducir la dirección manualmente.';
+        setCreateLocationMessage('Configura GOOGLE_MAPS_BROWSER_API_KEY para activar el buscador y el mapa.', { error: true });
+        return;
+      }
+      await loadBank73GoogleMaps(apiKey);
+      mapElement.classList.remove('is-unavailable');
+      mapElement.textContent = '';
+      createLocationMap = new google.maps.Map(mapElement, {
+        center: PANAMA_MAP_CENTER,
+        zoom: 8,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: true
+      });
+      createLocationMarker = new google.maps.Marker({ map: createLocationMap, draggable: true, visible: false });
+      const { Geocoder } = await google.maps.importLibrary('geocoding');
+      createLocationGeocoder = new Geocoder();
+      const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+      createLocationAutocomplete = new PlaceAutocompleteElement();
+      createLocationAutocomplete.placeholder = 'Busca una dirección en Panamá';
+      createLocationAutocomplete.includedRegionCodes = ['pa'];
+      autocompleteHost.replaceChildren(createLocationAutocomplete);
+      addressInput.hidden = true;
+      createLocationAutocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
+        try {
+          const place = placePrediction.toPlace();
+          await place.fetchFields({
+            fields: ['addressComponents', 'displayName', 'formattedAddress', 'id', 'location', 'viewport']
+          });
+          if (!place.location) {
+            setCreateLocationMessage('Google no devolvió coordenadas para esa dirección.', { error: true });
+            return;
+          }
+          applyCreateGooglePlace(place);
+        } catch (error) {
+          console.error('[Google Places]', error);
+          setCreateLocationMessage('No se pudo obtener el detalle de la dirección seleccionada.', { error: true });
+        }
+      });
+      createLocationAutocomplete.addEventListener('gmp-error', () => {
+        setCreateLocationMessage('Google Places no pudo completar la búsqueda. Puedes fijar las coordenadas en el mapa.', { error: true });
+      });
+      createLocationMarker.addListener('dragend', event => reverseGeocodeCreateLocation(event.latLng));
+      createLocationMap.addListener('click', event => {
+        if (createParcelDrawing) {
+          ensureCreateParcelPolygon()?.getPath().push(event.latLng);
+          updateCreateParcelControls();
+          return;
+        }
+        reverseGeocodeCreateLocation(event.latLng);
+      });
+      document.getElementById('pDrawParcelBoundary')?.addEventListener('click', startCreateParcelDrawing);
+      document.getElementById('pFinishParcelBoundary')?.addEventListener('click', finishCreateParcelDrawing);
+      document.getElementById('pClearParcelBoundary')?.addEventListener('click', clearCreateParcelBoundary);
+      updateCreateParcelControls();
+      setCreateLocationMessage('Busca una dirección o haz clic en el mapa para fijar la ubicación.');
+    } catch (error) {
+      console.error('[Google Maps]', error);
+      if (!mapElement.textContent.includes('facturación')) {
+        addressInput.hidden = false;
+        mapElement.textContent = 'No se pudo cargar Google Maps. Puedes introducir la dirección manualmente.';
+        setCreateLocationMessage('El mapa no está disponible en este momento; la dirección manual se guardará igualmente.', { error: true });
+      }
+    }
+  }
   const BANK_REQUIREMENT_TITLES = [
     'Presupuesto del proyecto',
     'Experiencia del promotor y contratista en el desarrollo y promoción de proyectos',
@@ -797,8 +1535,8 @@
   ].map(([category, trackingType], index) => ({ category, trackingType, sortOrder:index + 1 }));
   const REQUIREMENT_PROMOTER_FIELDS = [
     ['yearsExperience','Años de experiencia','number'], ['deliveredProjects','Proyectos entregados','number'], ['activeProjects','Proyectos activos','number'],
-    ['developedUnits','Unidades desarrolladas','number'], ['countries','Países de operación','list'], ['developedVolume','Volumen total desarrollado','number'],
-    ['averageProjectTicket','Ticket medio de proyecto','number'], ['bankFinancingExperience','Experiencia con financiación bancaria','yesno'],
+    ['developedUnits','Unidades desarrolladas','number'], ['countries','Países de operación','list'], ['developedVolume','Volumen total de ventas','number'],
+    ['averageProjectTicket','Precio promedio de venta','number'], ['bankFinancingExperience','Experiencia con financiación bancaria','yesno'],
     ['banksWorkedWith','Bancos con los que ha trabajado','list'], ['onTimeDeliveryHistory','Historial de entregas a tiempo','text'],
     ['incidentHistory','Historial de incidencias legales o técnicas','text'], ['documentationLevel','Nivel de documentación disponible','doclevel']
   ];
@@ -1168,6 +1906,9 @@
     const manualCompanyLabel = document.getElementById('ld-manualCompanyNameLabel');
     const ruc = document.getElementById('ld-promoterRuc');
     const notice = document.getElementById('createRegisteredCompanyNotice');
+    const legalRepresentativeSummary = document.getElementById('createLegalRepresentativeSummary');
+    const legalRepresentativeName = document.getElementById('ld-legalRepresentativeNameDisplay');
+    const legalRepresentativeCedula = document.getElementById('ld-legalRepresentativeCedulaDisplay');
     if (manualPromoterLabel) manualPromoterLabel.hidden = !manual;
     if (companySelectLabel) companySelectLabel.hidden = manual;
     if (manualCompanyLabel) manualCompanyLabel.hidden = !manual;
@@ -1178,25 +1919,46 @@
     }
     const legalName = document.getElementById('ld-promoterLegalName');
     if (!manual && legalName) legalName.value = company?.name || '';
+    if (legalRepresentativeSummary) legalRepresentativeSummary.hidden = manual || !company;
     if (!manual) {
+      if (legalRepresentativeName) legalRepresentativeName.textContent = company?.legalRepresentative?.name || 'Pendiente de completar en el perfil';
+      if (legalRepresentativeCedula) legalRepresentativeCedula.textContent = company?.legalRepresentative?.cedula || 'Pendiente de completar en el perfil';
+      createBoardMembers.innerHTML = (company?.boardMembers || []).map(createBoardMemberRow).join('');
       createShareholders.innerHTML = (company?.shareholders || []).map(createShareholderRow).join('');
-    } else if (!createShareholders.children.length) {
-      createShareholders.insertAdjacentHTML('beforeend', createShareholderRow());
+    } else {
+      if (!createBoardMembers.children.length) createBoardMembers.insertAdjacentHTML('beforeend', createBoardMemberRow());
+      if (!createShareholders.children.length) createShareholders.insertAdjacentHTML('beforeend', createShareholderRow());
     }
+    createBoardMembers?.querySelectorAll('input, button').forEach(control => { control.disabled = !manual; });
     createShareholders?.querySelectorAll('input, button').forEach(control => { control.disabled = !manual; });
+    const addBoardMember = document.getElementById('addCreateBoardMember');
+    if (addBoardMember) addBoardMember.hidden = !manual;
     const addShareholder = document.getElementById('addCreateShareholder');
     if (addShareholder) addShareholder.hidden = !manual;
     scheduleCreateStepCompletion();
   }
 
-  function syncCreateTrustNameVisibility() {
-    const applies = document.getElementById('ld-trustApplies')?.value === 'true';
+  function syncCreateGuaranteeVisibility() {
+    const applies = document.getElementById('ld-guaranteeType')?.value === 'trust';
     const label = document.getElementById('ld-trustNameLabel');
     const input = document.getElementById('ld-trustName');
     if (label) label.hidden = !applies;
     if (input) {
       input.disabled = !applies;
       if (!applies) input.value = '';
+    }
+  }
+
+  async function loadCreateTrustCatalog() {
+    if (createTrustCatalogLoaded) return;
+    const datalist = document.getElementById('ld-trustOptions');
+    if (!datalist) return;
+    try {
+      const data = await API.get('/api/projects/catalogs/trusts');
+      datalist.innerHTML = (data?.trusts || []).map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+      createTrustCatalogLoaded = true;
+    } catch (error) {
+      console.warn('No se pudo cargar el catálogo de fideicomisos', error);
     }
   }
 
@@ -1566,7 +2328,7 @@
       <label>Modelo<input data-create-model="name" value="${escapeHtml(item.name || '')}"></label>
       <label>Recamaras<input data-create-model="bedrooms" type="number" min="0" step="1" value="${item.bedrooms ?? ''}"></label>
       <label>Banos<input data-create-model="bathrooms" type="number" min="0" step="any" value="${item.bathrooms ?? ''}"></label>
-      <label>Cantidad unidades<input data-create-model="unitsCount" type="number" min="0" step="1" value="${item.unitsCount ?? ''}"></label>
+      <label>Cantidad unidades (opcional)<input data-create-model="unitsCount" type="number" min="0" step="1" value="${item.unitsCount ?? ''}"></label>
       <label>Area abierta m2<input data-create-model="openAreaM2" data-bank-number type="text" inputmode="decimal" value="${item.openAreaM2 ? formatBankNumber(item.openAreaM2) : ''}"></label>
       <label>Area cerrada m2<input data-create-model="closedAreaM2" data-bank-number type="text" inputmode="decimal" value="${item.closedAreaM2 ? formatBankNumber(item.closedAreaM2) : ''}"></label>
       <label>Precio<input data-create-model="price" data-bank-number type="text" inputmode="decimal" value="${item.price ? formatBankNumber(item.price) : ''}"></label>
@@ -1605,9 +2367,11 @@
   }
 
   function collectLegalData() {
-    const trustApplies = document.getElementById('ld-trustApplies')?.value === 'true';
+    const guaranteeType = document.getElementById('ld-guaranteeType')?.value || '';
+    const trustApplies = guaranteeType === 'trust';
     const manual = createPromoterIsManual();
     const selectedPromoter = createPromoterProfiles.get(String(document.getElementById('ld-promoterProfileSelect')?.value || ''));
+    const selectedCompany = manual ? null : createPromoterCompanies.get(String(document.getElementById('ld-promoterCompanySelect')?.value || ''));
     return {
       promoterEntryMode: manual ? 'manual' : 'registered',
       promoterCompanyId: manual ? '' : (document.getElementById('ld-promoterCompanySelect')?.value?.trim() || ''),
@@ -1616,7 +2380,12 @@
         : (selectedPromoter?.name || selectedPromoter?.email || ''),
       promoterLegalName: document.getElementById('ld-promoterLegalName')?.value?.trim() || '',
       promoterRuc: document.getElementById('ld-promoterRuc')?.value?.trim() || '',
+      legalRepresentative: {
+        name: selectedCompany?.legalRepresentative?.name || '',
+        cedula: selectedCompany?.legalRepresentative?.cedula || ''
+      },
       interimBank: window.BankSelect?.getBankValue?.('ld-interimBank') || document.getElementById('ld-interimBank')?.value?.trim() || '',
+      guaranteeType,
       trustApplies,
       trustName: trustApplies ? (document.getElementById('ld-trustName')?.value?.trim() || '') : '',
       boardMembers: Array.from(document.querySelectorAll('[data-create-board-row]')).map(row => ({
@@ -1634,13 +2403,79 @@
   }
 
   function collectTechnicalData() {
+    const tankChoice = document.getElementById('td-waterTankHas')?.value || '';
     return {
       phasesCount: numberFromCreate(document.getElementById('td-phasesCount')?.value),
       totalUnits: numberFromCreate(document.getElementById('td-totalUnits')?.value),
+      parentParcelNumber: document.getElementById('td-parentParcelNumber')?.value?.trim() || '',
+      parentParcelLocationCode: document.getElementById('td-parentParcelLocationCode')?.value?.trim() || '',
+      parentParcelOwner: document.getElementById('td-parentParcelOwner')?.value?.trim() || '',
+      roadOwnership: document.getElementById('td-roadOwnership')?.value || '',
+      aqueductType: document.getElementById('td-aqueductType')?.value || '',
+      wastewaterType: document.getElementById('td-wastewaterType')?.value || '',
+      zoning: document.getElementById('td-zoning')?.value || '',
+      waterTank: {
+        hasTank: tankChoice === '' ? null : tankChoice === 'true',
+        capacityLiters: tankChoice === 'true' ? numberFromCreate(document.getElementById('td-waterTankCapacity')?.value) : 0
+      },
+      streets: collectCreateStreets(),
       notes: document.getElementById('td-notes')?.value?.trim() || '',
       insurancePolicies: collectCreateInsurancePolicies(),
       assessment: Object.fromEntries(Array.from(document.querySelectorAll('[data-technical-assessment]')).map(input => [input.dataset.technicalAssessment, input.value === '' ? null : input.value === 'true']))
     };
+  }
+
+  function createStreetRow(item = {}) {
+    return `<div class="create-street-row" data-create-street-row>
+      <label>Nombre o código<input data-create-street="name" value="${escapeHtml(item.name || '')}"></label>
+      <label>Titularidad<select data-create-street="ownership"><option value="">No definida</option><option value="public" ${item.ownership === 'public' ? 'selected' : ''}>Pública</option><option value="private" ${item.ownership === 'private' ? 'selected' : ''}>Privada</option></select></label>
+      <label>Etapa<input data-create-street="phase" value="${escapeHtml(item.phase || '')}" placeholder="Ej. Etapa 1"></label>
+      <button class="btn ghost" type="button" data-remove-create-street>Quitar</button>
+    </div>`;
+  }
+
+  function createLotRow(item = {}) {
+    return `<div class="create-lot-row" data-create-lot-row>
+      <label>Nombre o número del lote<input data-create-lot="name" value="${escapeHtml(item.name || '')}"></label>
+      <label>Superficie (m²)<input data-create-lot="areaM2" type="number" min="0" step="any" value="${item.areaM2 ?? ''}"></label>
+      <label>Calle<select data-create-lot="street"><option value="">Sin asignar</option></select></label>
+      <label>Etapa<input data-create-lot="phase" value="${escapeHtml(item.phase || '')}" placeholder="Ej. Etapa 1"></label>
+      <button class="btn ghost" type="button" data-remove-create-lot>Quitar</button>
+    </div>`;
+  }
+
+  function collectCreateStreets() {
+    return Array.from(document.querySelectorAll('[data-create-street-row]')).map(row => ({
+      name: row.querySelector('[data-create-street="name"]')?.value?.trim() || '',
+      ownership: row.querySelector('[data-create-street="ownership"]')?.value || '',
+      phase: row.querySelector('[data-create-street="phase"]')?.value?.trim() || ''
+    })).filter(item => item.name);
+  }
+
+  function syncCreateLotStreetOptions() {
+    const streets = collectCreateStreets();
+    document.querySelectorAll('[data-create-lot="street"]').forEach(select => {
+      const current = select.value;
+      select.innerHTML = `<option value="">Sin asignar</option>${streets.map(item => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.name)}</option>`).join('')}`;
+      if (streets.some(item => item.name === current)) select.value = current;
+    });
+  }
+
+  function collectCreateTechnicalLots() {
+    return Array.from(document.querySelectorAll('[data-create-lot-row]')).map(row => {
+      const name = row.querySelector('[data-create-lot="name"]')?.value?.trim() || '';
+      const phase = row.querySelector('[data-create-lot="phase"]')?.value?.trim() || '';
+      return {
+        code: name,
+        manzana: phase || 'Lotes',
+        lote: name,
+        etapa: phase,
+        m2: numberFromCreate(row.querySelector('[data-create-lot="areaM2"]')?.value),
+        calle: row.querySelector('[data-create-lot="street"]')?.value || '',
+        ubicacion: document.getElementById('pLocation')?.value?.trim() || '',
+        estado: 'inventario'
+      };
+    }).filter(item => item.lote);
   }
 
   function hasCreateDatoUnicoFile() {
@@ -1935,6 +2770,8 @@
 
   function collectInitialUnits() {
     if (hasCreateDatoUnicoFile()) return [];
+    const technicalLots = collectCreateTechnicalLots();
+    if (technicalLots.length) return technicalLots;
     return Array.from(document.querySelectorAll('[data-create-model-row]')).flatMap(row =>
       Array.from(row.querySelectorAll('[data-create-unit-row]')).map(unitRow => {
         const item = { ...modelDefaultsFromRow(row), ...readCreateUnitRow(unitRow) };
@@ -3421,6 +4258,31 @@
     syncTechnicalUnitsFromModels();
     refreshCreatePolicyUnitOptions();
   });
+  document.getElementById('addCreateStreet')?.addEventListener('click', () => {
+    createStreets?.insertAdjacentHTML('beforeend', createStreetRow());
+    syncCreateLotStreetOptions();
+  });
+  document.getElementById('addCreateLot')?.addEventListener('click', () => {
+    createLots?.insertAdjacentHTML('beforeend', createLotRow());
+    syncCreateLotStreetOptions();
+  });
+  createStreets?.addEventListener('input', syncCreateLotStreetOptions);
+  createStreets?.addEventListener('change', syncCreateLotStreetOptions);
+  createStreets?.addEventListener('click', event => {
+    if (!event.target.closest('[data-remove-create-street]')) return;
+    event.target.closest('[data-create-street-row]')?.remove();
+    syncCreateLotStreetOptions();
+  });
+  createLots?.addEventListener('click', event => {
+    event.target.closest('[data-remove-create-lot]')?.closest('[data-create-lot-row]')?.remove();
+  });
+  document.getElementById('td-waterTankHas')?.addEventListener('change', event => {
+    const enabled = event.target.value === 'true';
+    const label = document.getElementById('td-waterTankCapacityLabel');
+    const capacity = document.getElementById('td-waterTankCapacity');
+    if (label) label.hidden = !enabled;
+    if (capacity && !enabled) capacity.value = '';
+  });
   document.getElementById('createArchitecturalPlans')?.addEventListener('change', event => {
     setCreateArchitecturalPlanFiles(event.target.files);
   });
@@ -3456,6 +4318,13 @@
     updateCreateUnitsReconciliation();
   });
   document.getElementById('pLocation')?.addEventListener('input', () => {
+    if (!suppressCreateLocationInput) {
+      ['pLocationLat', 'pLocationLng', 'pLocationCity', 'pLocationPlaceId'].forEach(id => {
+        const field = document.getElementById(id);
+        if (field) field.value = '';
+      });
+      createLocationMarker?.setVisible(false);
+    }
     createHousingModels?.querySelectorAll('[data-create-model-row]').forEach(row => syncCreateUnitsPreview(row));
   });
   createFinancePhases?.addEventListener('click', event => {
@@ -3776,6 +4645,7 @@
     if (btnExpandCreate) { btnExpandCreate.textContent = '⛶'; btnExpandCreate.title = 'Pantalla completa'; }
     modal.classList.add('show');
     setCreateStep('general');
+    initializeCreateLocationMap();
     if (createBoardMembers && !createBoardMembers.children.length) createBoardMembers.insertAdjacentHTML('beforeend', createBoardMemberRow());
     if (createShareholders && !createShareholders.children.length) createShareholders.insertAdjacentHTML('beforeend', createShareholderRow());
     if (createHousingModels && !createHousingModels.children.length) createHousingModels.insertAdjacentHTML('beforeend', createHousingModelRow());
@@ -3792,7 +4662,8 @@
       const selectedUser = createPromoterProfiles.get(String(document.getElementById('ld-promoterProfileSelect')?.value || ''));
       populateCreatePromoterCompanies(selectedUser?.promoterProfile || {}, document.getElementById('ld-promoterLegalName')?.value);
     }
-    syncCreateTrustNameVisibility();
+    syncCreateGuaranteeVisibility();
+    await loadCreateTrustCatalog();
     await loadCreateDatoUnicoTemplate();
     await loadCreateProgressChecks();
     await loadCreatePermitTemplates();
@@ -3875,6 +4746,9 @@
         if (promoterName) promoterName.value = '';
         if (legalName) legalName.value = '';
         if (ruc) ruc.value = '';
+        const legalRepresentativeSummary = document.getElementById('createLegalRepresentativeSummary');
+        if (legalRepresentativeSummary) legalRepresentativeSummary.hidden = true;
+        if (createBoardMembers) createBoardMembers.innerHTML = '';
         if (createShareholders) createShareholders.innerHTML = '';
       }
       populateCreatePromoterCompanies(user?.promoterProfile || {});
@@ -3882,7 +4756,7 @@
       createRequirementPromoterDraft = JSON.parse(JSON.stringify(user?.promoterProfile || {}));
     });
     document.getElementById('ld-promoterCompanySelect')?.addEventListener('change', syncCreateCompanyLegalData);
-    document.getElementById('ld-trustApplies')?.addEventListener('change', syncCreateTrustNameVisibility);
+    document.getElementById('ld-guaranteeType')?.addEventListener('change', syncCreateGuaranteeVisibility);
     if (btnExpandCreate) btnExpandCreate.addEventListener('click', () => {
       modal.classList.toggle('is-fullscreen');
       const full = modal.classList.contains('is-fullscreen');
@@ -3901,9 +4775,28 @@
         try {
           const name = document.getElementById('pName')?.value?.trim() || '';
           const description = document.getElementById('pDesc')?.value?.trim() || '';
-          const location = document.getElementById('pLocation')?.value?.trim() || '';
+          const locationText = document.getElementById('pLocation')?.value?.trim() || '';
+          const locationLatRaw = document.getElementById('pLocationLat')?.value || '';
+          const locationLngRaw = document.getElementById('pLocationLng')?.value || '';
+          const locationLat = locationLatRaw === '' ? null : Number(locationLatRaw);
+          const locationLng = locationLngRaw === '' ? null : Number(locationLngRaw);
+          const location = {
+            text: locationText,
+            address: locationText,
+            city: document.getElementById('pLocationCity')?.value?.trim() || '',
+            province: document.getElementById('pLocationProvince')?.value?.trim() || '',
+            district: document.getElementById('pLocationDistrict')?.value?.trim() || '',
+            corregimiento: document.getElementById('pLocationCorregimiento')?.value?.trim() || '',
+            googlePlaceId: document.getElementById('pLocationPlaceId')?.value?.trim() || '',
+            coordinates: {
+              lat: Number.isFinite(locationLat) ? locationLat : null,
+              lng: Number.isFinite(locationLng) ? locationLng : null
+            }
+          };
           const status = document.getElementById('pStatus')?.value || 'EN_CURSO';
           const projectType = document.getElementById('pProjectType')?.value || '';
+          const projectOrigin = document.getElementById('pProjectOrigin')?.value || 'new';
+          const propertyRegime = document.getElementById('pPropertyRegime')?.value || '';
           const seeksFinancing = fundingModuleEnabled && document.getElementById('pSeeksFinancing')?.value === 'true';
           const fundingDeadline = document.getElementById('pFundingDeadline')?.value || '';
           const fundingRequestedAmount = numberFromCreate(document.getElementById('fundingRequestedAmount')?.value);
@@ -3986,7 +4879,9 @@
             shareholders: collectedLegalData.promoterEntryMode === 'registered'
               ? collectedLegalData.shareholders
               : (createRequirementLegalDraft.shareholders || collectedLegalData.shareholders),
-            boardMembers: createRequirementLegalDraft.boardMembers || collectedLegalData.boardMembers
+            boardMembers: collectedLegalData.promoterEntryMode === 'registered'
+              ? collectedLegalData.boardMembers
+              : (createRequirementLegalDraft.boardMembers || collectedLegalData.boardMembers)
           } : collectedLegalData;
           if (legalData.promoterEntryMode === 'manual' && !legalData.promoterName) {
             alert('Indica el nombre del promotor.');
@@ -4004,6 +4899,23 @@
             alert('Indica el RUC de la sociedad promotora.');
             setCreateStep('legal');
             document.getElementById('ld-promoterRuc')?.focus();
+            return;
+          }
+          if (legalData.promoterEntryMode === 'registered' && (!legalData.legalRepresentative?.name || !legalData.legalRepresentative?.cedula)) {
+            alert('La sociedad seleccionada no tiene completo su representante legal. Añádelo primero en el perfil del promotor.');
+            setCreateStep('legal');
+            document.getElementById('ld-promoterCompanySelect')?.focus();
+            return;
+          }
+          if (!legalData.boardMembers.length || legalData.boardMembers.some(item => !item.name || !item.cedula || !item.position)) {
+            alert('Completa nombre, identificación y cargo de todos los miembros de la junta directiva.');
+            setCreateStep('legal');
+            return;
+          }
+          if (legalData.guaranteeType === 'trust' && !legalData.trustName) {
+            alert('Selecciona o escribe el fideicomiso asociado a la garantía.');
+            setCreateStep('legal');
+            document.getElementById('ld-trustName')?.focus();
             return;
           }
           if (!legalData.shareholders.length || legalData.shareholders.some(item => !item.name || !item.cedula || !(item.percentage > 0) || item.percentage > 100)) {
@@ -4043,7 +4955,10 @@
             description,
             descripcion: description,
             location,
+            parentParcelBoundary: createParentParcelBoundary(),
             projectType,
+            projectOrigin,
+            propertyRegime,
             coverImage: coverPath ? { path: coverPath, originalname: coverFile.name, mimetype: coverFile.type } : undefined,
             seeksFinancing,
             fundingRequestedAmount: seeksFinancing ? fundingRequestedAmount : undefined,
@@ -4214,17 +5129,27 @@
           closeModal();
 
           // reset campos
-          ['pName', 'pDesc', 'pLocation', 'pProjectType', 'pCoverImage', 'pFundingDeadline', 'ld-promoterProfileSelect', 'kLoanApproved', 'kBudgetApproved', 'ts-promoter', 'ts-commercial', 'ts-legal', 'ts-tecnico', 'ts-gerencia', 'ts-socios', 'ts-financiero', 'ts-contable', 'ts-notes', 'fundingRequestedAmount', 'fundingSecuredAmount', ...conditionNumbers.map(x => `fc-${x}`), ...conditionTexts.map(x => `fc-${x}`)].forEach(id => {
+          ['pName', 'pDesc', 'pLocation', 'pLocationProvince', 'pLocationDistrict', 'pLocationCorregimiento', 'pLocationLat', 'pLocationLng', 'pLocationCity', 'pLocationPlaceId', 'pProjectType', 'pProjectOrigin', 'pPropertyRegime', 'pCoverImage', 'pFundingDeadline', 'ld-promoterProfileSelect', 'kLoanApproved', 'kBudgetApproved', 'ts-promoter', 'ts-commercial', 'ts-legal', 'ts-tecnico', 'ts-gerencia', 'ts-socios', 'ts-financiero', 'ts-contable', 'ts-notes', 'fundingRequestedAmount', 'fundingSecuredAmount', ...conditionNumbers.map(x => `fc-${x}`), ...conditionTexts.map(x => `fc-${x}`)].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.value = '';
           });
 
           const st = document.getElementById('pStatus');
           if (st) st.value = 'EN_CURSO';
+          const originSelect = document.getElementById('pProjectOrigin');
+          if (originSelect) originSelect.value = 'new';
+          createLocationMarker?.setVisible(false);
+          clearCreateParcelBoundary();
+          if (createLocationMap) {
+            createLocationMap.setCenter(PANAMA_MAP_CENTER);
+            createLocationMap.setZoom(8);
+          }
           if (createFacilities) createFacilities.innerHTML = '';
           if (createBoardMembers) createBoardMembers.innerHTML = '';
           if (createShareholders) createShareholders.innerHTML = '';
           if (createHousingModels) createHousingModels.innerHTML = '';
+          if (createStreets) createStreets.innerHTML = '';
+          if (createLots) createLots.innerHTML = '';
           const createInsurancePolicies = document.getElementById('createInsurancePolicies');
           if (createInsurancePolicies) createInsurancePolicies.innerHTML = '';
           if (createFinancePhases) createFinancePhases.innerHTML = '';
@@ -4252,14 +5177,16 @@
           const createPermitTemplate = document.getElementById('createPermitTemplate');
           if (createPermitTemplate) createPermitTemplate.value = '';
           renderCreatePermitItems();
-          ['fc-otherRequirements','fc-trustee','fc-trustType','fc-technicalInspector','fc-financialInspector','ld-promoterLegalName','ld-trustName','td-phasesCount','td-totalUnits','td-notes'].forEach(fieldId => {
+          ['fc-otherRequirements','fc-trustee','fc-trustType','fc-technicalInspector','fc-financialInspector','ld-promoterLegalName','ld-trustName','td-parentParcelNumber','td-parentParcelLocationCode','td-parentParcelOwner','td-roadOwnership','td-aqueductType','td-wastewaterType','td-zoning','td-waterTankHas','td-waterTankCapacity','td-phasesCount','td-totalUnits','td-notes'].forEach(fieldId => {
             const field = document.getElementById(fieldId); if (field) field.value = '';
           });
+          const tankCapacityLabel = document.getElementById('td-waterTankCapacityLabel');
+          if (tankCapacityLabel) tankCapacityLabel.hidden = true;
           createManualTotalUnitsSnapshot = '';
           clearCreateDatoUnicoFile();
-          const trustApplies = document.getElementById('ld-trustApplies');
-          if (trustApplies) trustApplies.value = 'false';
-          syncCreateTrustNameVisibility();
+          const guaranteeType = document.getElementById('ld-guaranteeType');
+          if (guaranteeType) guaranteeType.value = '';
+          syncCreateGuaranteeVisibility();
           const seeks = document.getElementById('pSeeksFinancing'); if (seeks) seeks.value = 'false';
           const secured = document.getElementById('fundingSecuredAmount'); if (secured) secured.value = '0';
           syncCreateFundingRequestVisibility();
@@ -4448,6 +5375,19 @@
         name: row.querySelector('[data-company-name]')?.value || '',
         incorporationYear: row.querySelector('[data-company-year]')?.value || '',
         ruc: row.querySelector('[data-company-ruc]')?.value || '',
+        legalRepresentative: {
+          name: row.querySelector('[data-company-legal-representative="name"]')?.value || '',
+          cedula: row.querySelector('[data-company-legal-representative="cedula"]')?.value || ''
+        },
+        boardMembers: Array.from(row.querySelectorAll('[data-company-board-member-row]')).map(member => ({
+          name: member.querySelector('[data-company-board-member="name"]')?.value || '',
+          cedula: member.querySelector('[data-company-board-member="cedula"]')?.value || '',
+          position: member.querySelector('[data-company-board-member="position"]')?.value || ''
+        })),
+        operationNotice: row.querySelector('[data-company-operation-notice]')?.value || '',
+        cssEmployerRegistered: row.querySelector('[data-company-css-employer]')?.value === ''
+          ? null
+          : row.querySelector('[data-company-css-employer]')?.value === 'true',
         shareholders: Array.from(row.querySelectorAll('[data-company-shareholder-row]')).map(shareholder => ({
           name: shareholder.querySelector('[data-company-shareholder="name"]')?.value || '',
           cedula: shareholder.querySelector('[data-company-shareholder="cedula"]')?.value || '',
@@ -4455,12 +5395,25 @@
         })),
         isPrimary: !!row.querySelector('[data-company-primary]')?.checked
       }));
-      renderProfileCompanies([...rows, { name: '', incorporationYear: '', ruc: '', shareholders: [], isPrimary: rows.length === 0 }]);
+      renderProfileCompanies([...rows, {
+        name: '', incorporationYear: '', ruc: '', legalRepresentative: { name: '', cedula: '' },
+        boardMembers: [], operationNotice: '', cssEmployerRegistered: null, shareholders: [], isPrimary: rows.length === 0
+      }]);
     });
     document.getElementById('pp-companies')?.addEventListener('click', event => {
       const addShareholderButton = event.target.closest('[data-add-company-shareholder]');
       if (addShareholderButton) {
         addShareholderButton.closest('.profile-company-row')?.querySelector('[data-company-shareholders]')?.insertAdjacentHTML('beforeend', profileCompanyShareholderRow());
+        return;
+      }
+      const addBoardMemberButton = event.target.closest('[data-add-company-board-member]');
+      if (addBoardMemberButton) {
+        addBoardMemberButton.closest('.profile-company-row')?.querySelector('[data-company-board-members]')?.insertAdjacentHTML('beforeend', profileCompanyBoardMemberRow());
+        return;
+      }
+      const removeBoardMemberButton = event.target.closest('[data-remove-company-board-member]');
+      if (removeBoardMemberButton) {
+        removeBoardMemberButton.closest('[data-company-board-member-row]')?.remove();
         return;
       }
       const removeShareholderButton = event.target.closest('[data-remove-company-shareholder]');

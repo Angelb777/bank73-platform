@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { calculateFundingScore } = require('../services/fundingScoring');
-const { financingMetrics, averageProjectSalePrice } = require('../services/fundingMetrics');
+const { financingMetrics, averageProjectSalePrice, estimateProjectSales } = require('../services/fundingMetrics');
 const bankReadOnly = require('../middleware/bankReadOnly');
 const ProjectFunding = require('../models/ProjectFunding');
 const FundingInterest = require('../models/FundingInterest');
@@ -104,6 +104,42 @@ test('marketplace metrics come from the existing financial structure', () => {
 test('average sale price uses commercial units and falls back to housing models', () => {
   assert.equal(averageProjectSalePrice({}, [{ precioVenta: 200000 }, { precioVenta: 300000 }]), 250000);
   assert.equal(averageProjectSalePrice({ housingModels: [{ price: 100000, unitsCount: 1 }, { price: 200000, unitsCount: 3 }] }), 175000);
+});
+
+test('project sales estimate imputes zero-price units with the known average', () => {
+  const estimate = estimateProjectSales({}, [
+    { precioVenta: 100000 },
+    { precioVenta: 200000 },
+    { precioVenta: 0 },
+    {}
+  ]);
+  assert.equal(estimate.averagePrice, 150000);
+  assert.equal(estimate.knownValue, 300000);
+  assert.equal(estimate.estimatedUnitCount, 2);
+  assert.equal(estimate.totalValue, 600000);
+});
+
+test('project sales estimate stays at zero when every unit lacks a price', () => {
+  assert.deepEqual(estimateProjectSales({}, [{ precioVenta: 0 }, {}]), {
+    totalValue: 0,
+    knownValue: 0,
+    knownUnitCount: 0,
+    estimatedUnitCount: 2,
+    averagePrice: 0
+  });
+});
+
+test('project sales estimate keeps the housing-model fallback when units are not created yet', () => {
+  assert.deepEqual(estimateProjectSales({ housingModels: [
+    { price: 100000, unitsCount: 2 },
+    { price: 200000, unitsCount: 1 }
+  ] }, []), {
+    totalValue: 400000,
+    knownValue: 400000,
+    knownUnitCount: 3,
+    estimatedUnitCount: 0,
+    averagePrice: 400000 / 3
+  });
 });
 
 test('bank write guard allows project creation and project media only', () => {

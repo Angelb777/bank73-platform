@@ -55,4 +55,35 @@ function averageProjectSalePrice(project = {}, units = []) {
   return weighted.count ? weighted.total / weighted.count : 0;
 }
 
-module.exports = { financingMetrics, averageProjectSalePrice };
+function estimateProjectSales(project = {}, units = []) {
+  const rows = Array.isArray(units) ? units : [];
+  if (!rows.length) {
+    const modelEstimate = (project.housingModels || []).reduce((acc, model) => {
+      const price = money(model?.price);
+      const count = Math.max(0, Number(model?.unitsCount) || 0);
+      return { totalValue: acc.totalValue + price * count, unitCount: acc.unitCount + (price > 0 ? count : 0) };
+    }, { totalValue: 0, unitCount: 0 });
+    return {
+      totalValue: modelEstimate.totalValue,
+      knownValue: modelEstimate.totalValue,
+      knownUnitCount: modelEstimate.unitCount,
+      estimatedUnitCount: 0,
+      averagePrice: modelEstimate.unitCount ? modelEstimate.totalValue / modelEstimate.unitCount : 0
+    };
+  }
+  const knownPrices = rows.map(unit => money(unit?.precioVenta)).filter(value => value > 0);
+  const averagePrice = knownPrices.length
+    ? knownPrices.reduce((sum, value) => sum + value, 0) / knownPrices.length
+    : averageProjectSalePrice(project, []);
+  const knownValue = knownPrices.reduce((sum, value) => sum + value, 0);
+  const estimatedUnitCount = rows.reduce((count, unit) => count + (money(unit?.precioVenta) > 0 ? 0 : 1), 0);
+  return {
+    totalValue: knownValue + estimatedUnitCount * averagePrice,
+    knownValue,
+    knownUnitCount: knownPrices.length,
+    estimatedUnitCount,
+    averagePrice
+  };
+}
+
+module.exports = { financingMetrics, averageProjectSalePrice, estimateProjectSales };

@@ -13,7 +13,7 @@ const ProjectFinance = require('../models/ProjectFinance');
 const Document = require('../models/Document');
 const audit = require('../utils/audit');
 const { calculateFundingScore } = require('../services/fundingScoring');
-const { financingMetrics, averageProjectSalePrice } = require('../services/fundingMetrics');
+const { financingMetrics, averageProjectSalePrice, estimateProjectSales } = require('../services/fundingMetrics');
 const { opportunityFilterFor, applyPublicationAction } = require('../services/fundingPublication');
 const { moduleEnabled } = require('../services/moduleSettings');
 const { isSoldUnitStatus } = require('../utils/unitStatus');
@@ -71,16 +71,13 @@ function summarizeOpportunityUnits(units = [], project = {}) {
   const summary = { unitsTotal: 0, unitsSold: 0, presalesPct: 0, potentialSalesValue: 0 };
   (units || []).forEach(unit => {
     summary.unitsTotal += 1;
-    summary.potentialSalesValue += money(unit.precioVenta);
     const status = String(unit.estado ?? unit.status ?? '').toLowerCase();
     if (isSoldUnitStatus(status) || LEGACY_PORTFOLIO_SOLD_STATUSES.has(status)) summary.unitsSold += 1;
   });
-  if (!summary.potentialSalesValue) {
-    summary.potentialSalesValue = (project.housingModels || []).reduce(
-      (sum, model) => sum + money(model.price) * Math.max(0, Number(model.unitsCount) || 0),
-      0
-    );
-  }
+  const estimate = estimateProjectSales(project, units);
+  summary.potentialSalesValue = estimate.totalValue;
+  summary.estimatedPriceUnits = estimate.estimatedUnitCount;
+  summary.averageKnownPrice = estimate.averagePrice;
   summary.presalesPct = summary.unitsTotal ? summary.unitsSold / summary.unitsTotal * 100 : 0;
   return summary;
 }

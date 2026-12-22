@@ -1,6 +1,7 @@
 // server.js
 require('dotenv').config();
 const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env.local'), override: true });
 const fs = require('fs');
 const express = require('express');
 const mongoose = require('mongoose');

@@ -9,6 +9,7 @@ data/db
 
 # Env / secretos
 .env
+.env.local
 
 # Dependencias
 node_modules

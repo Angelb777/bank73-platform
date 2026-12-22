@@ -80,6 +80,20 @@ const PromoterProfileSchema = new mongoose.Schema(
       name: { type: String, trim: true, required: true },
       incorporationYear: { type: Number, min: 1800, max: 9999, required: true },
       ruc: { type: String, trim: true, default: '' },
+      legalRepresentative: {
+        name: { type: String, trim: true, default: '' },
+        cedula: { type: String, trim: true, default: '' }
+      },
+      boardMembers: {
+        type: [{
+          name: { type: String, trim: true, default: '' },
+          cedula: { type: String, trim: true, default: '' },
+          position: { type: String, trim: true, default: '' }
+        }],
+        default: []
+      },
+      operationNotice: { type: String, trim: true, default: '' },
+      cssEmployerRegistered: { type: Boolean, default: null },
       shareholders: {
         type: [{
           name: { type: String, trim: true, default: '' },
@@ -155,6 +169,17 @@ function promoterProfileCompletion(profile = {}) {
   const incorporationYear = primaryCompany?.incorporationYear ?? profile.incorporationYear;
   const companies = Array.isArray(profile.companies) ? profile.companies : [];
   const companiesHaveRuc = companies.length > 0 && companies.every(company => usefulText(company?.ruc));
+  const companiesHaveLegalRepresentative = companies.length > 0 && companies.every(company => (
+    usefulText(company?.legalRepresentative?.name) && usefulText(company?.legalRepresentative?.cedula)
+  ));
+  const companiesHaveValidBoards = companies.length > 0 && companies.every(company => {
+    const boardMembers = Array.isArray(company?.boardMembers) ? company.boardMembers : [];
+    return boardMembers.length > 0 && boardMembers.every(item => (
+      usefulText(item?.name) && usefulText(item?.cedula) && usefulText(item?.position)
+    ));
+  });
+  const companiesHaveOperationNotice = companies.length > 0 && companies.every(company => usefulText(company?.operationNotice));
+  const companiesHaveCssStatus = companies.length > 0 && companies.every(company => typeof company?.cssEmployerRegistered === 'boolean');
   const companiesHaveValidShareholders = companies.length > 0 && companies.every(company => {
     const shareholders = Array.isArray(company?.shareholders) ? company.shareholders : [];
     const complete = shareholders.length > 0 && shareholders.every(item => usefulText(item?.name) && usefulText(item?.cedula) && Number(item?.percentage) > 0 && Number(item?.percentage) <= 100);
@@ -165,6 +190,10 @@ function promoterProfileCompletion(profile = {}) {
     usefulText(companyName),
     validYear(incorporationYear),
     companiesHaveRuc,
+    companiesHaveLegalRepresentative,
+    companiesHaveValidBoards,
+    companiesHaveOperationNotice,
+    companiesHaveCssStatus,
     companiesHaveValidShareholders,
     profile.promoterType && profile.promoterType !== 'No definido',
     validNumber(profile.yearsExperience),

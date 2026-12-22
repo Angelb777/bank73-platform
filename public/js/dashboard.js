@@ -58,10 +58,14 @@ const ASSIGNABLE_ROLES = [
 ];
 
 const PROJECT_TYPES = [
-  'Residencial vertical PH',
-  'Residencial horizontal',
+  'Residencial unifamiliar',
+  'Viviendas adosadas (dÃºplex)',
+  'Edificio de apartamentos',
   'Comercial',
   'Mixto',
+  // Valores legacy visibles para proyectos ya creados.
+  'Residencial vertical PH',
+  'Residencial horizontal',
   'Lotes unifamiliares',
   'Lotes, adosados y dúplex PH',
   'Otro'
@@ -1954,14 +1958,15 @@ function shortProjectDescription(value, maxLength = 150) {
       assessment = JSON.parse(document.getElementById('editProjectModal')?.dataset.legalAssessment || '{}');
     } catch (_) {}
     return {
-      promoterEntryMode: document.getElementById('editProjectModal')?.dataset.promoterEntryMode || 'manual',
-      promoterCompanyId: document.getElementById('editProjectModal')?.dataset.promoterCompanyId || '',
+      promoterEntryMode: document.getElementById('ep-ld-promoterCompanySelect')?.value ? 'registered' : (document.getElementById('editProjectModal')?.dataset.promoterEntryMode || 'manual'),
+      promoterCompanyId: document.getElementById('ep-ld-promoterCompanySelect')?.value || document.getElementById('editProjectModal')?.dataset.promoterCompanyId || '',
       promoterName: document.getElementById('ep-ld-promoterName')?.value?.trim() || '',
       promoterLegalName: document.getElementById('ep-ld-promoterLegalName')?.value?.trim() || '',
       promoterRuc: document.getElementById('ep-ld-promoterRuc')?.value?.trim() || '',
       interimBank: document.getElementById('ep-ld-interimBank')?.value?.trim() || '',
-      trustApplies: document.getElementById('ep-ld-trustApplies')?.value === 'true',
-      trustName: document.getElementById('ep-ld-trustName')?.value?.trim() || '',
+      guaranteeType: document.getElementById('ep-ld-guaranteeType')?.value || '',
+      trustApplies: document.getElementById('ep-ld-guaranteeType')?.value === 'trust',
+      trustName: document.getElementById('ep-ld-guaranteeType')?.value === 'trust' ? (document.getElementById('ep-ld-trustName')?.value?.trim() || '') : '',
       boardMembers: Array.from(document.querySelectorAll('[data-ep-board-row]')).map(row => ({
         name: row.querySelector('[data-ep-board="name"]')?.value.trim() || '',
         cedula: row.querySelector('[data-ep-board="cedula"]')?.value.trim() || '',
@@ -1974,6 +1979,68 @@ function shortProjectDescription(value, maxLength = 150) {
       })),
       assessment
     };
+  }
+
+  let editProjectPromoter = null;
+
+  function dashboardCompanyReference(company = {}) {
+    return String(company.companyId || company._id || '').trim();
+  }
+
+  function dashboardCompanyKey(value) {
+    return String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
+  function syncEditProjectCompany() {
+    const select = document.getElementById('ep-ld-promoterCompanySelect');
+    const companies = editProjectPromoter?.promoterProfile?.companies || [];
+    const company = companies.find(item => dashboardCompanyReference(item) === select?.value);
+    const registered = !!company;
+    const modal = document.getElementById('editProjectModal');
+    if (modal) {
+      modal.dataset.promoterEntryMode = registered ? 'registered' : 'manual';
+      modal.dataset.promoterCompanyId = registered ? dashboardCompanyReference(company) : '';
+    }
+    if (!registered) {
+      document.querySelectorAll('#ep-boardMembers input,#ep-shareholders input').forEach(input => { input.disabled = false; });
+      document.getElementById('ep-add-board').hidden = false;
+      document.getElementById('ep-add-shareholder').hidden = false;
+      return;
+    }
+    document.getElementById('ep-ld-promoterLegalName').value = company.name || '';
+    document.getElementById('ep-ld-promoterRuc').value = company.ruc || '';
+    document.getElementById('ep-ld-legalRepresentativeName').textContent = company.legalRepresentative?.name || 'Pendiente';
+    document.getElementById('ep-ld-legalRepresentativeCedula').textContent = company.legalRepresentative?.cedula || 'Pendiente';
+    document.getElementById('ep-boardMembers').innerHTML = (company.boardMembers || []).map(item => dashboardRepeatRow('board', item)).join('');
+    document.getElementById('ep-shareholders').innerHTML = (company.shareholders || []).map(item => dashboardRepeatRow('shareholder', item)).join('');
+    document.querySelectorAll('#ep-boardMembers input,#ep-shareholders input').forEach(input => { input.disabled = true; });
+    document.getElementById('ep-add-board').hidden = true;
+    document.getElementById('ep-add-shareholder').hidden = true;
+  }
+
+  async function loadEditProjectCompanies(project, legal = {}) {
+    const select = document.getElementById('ep-ld-promoterCompanySelect');
+    if (!select) return;
+    const response = await xfetch('/api/projects/assignees?role=promoter');
+    const promoterId = String(project.assignedPromoters?.[0] || project.assignees?.promoter?.[0] || '');
+    editProjectPromoter = (response.users || []).find(user => String(user._id) === promoterId) || null;
+    const companies = editProjectPromoter?.promoterProfile?.companies || [];
+    document.getElementById('ep-ld-promoterName').value = editProjectPromoter?.name || editProjectPromoter?.email || legal.promoterName || '';
+    select.innerHTML = '<option value="">Sin sociedad vinculada</option>' + companies.map(company => `<option value="${escapeHtml(dashboardCompanyReference(company))}">${escapeHtml(company.name || 'Sociedad sin nombre')} Â· ${escapeHtml(company.ruc || 'sin RUC')}</option>`).join('');
+    const wantedId = String(legal.promoterCompanyId || '');
+    const wantedRuc = dashboardCompanyKey(legal.promoterRuc).replace(/[^a-z0-9]/g, '');
+    const wantedName = dashboardCompanyKey(legal.promoterLegalName);
+    const linked = companies.find(company => dashboardCompanyReference(company) === wantedId)
+      || companies.find(company => wantedRuc && dashboardCompanyKey(company.ruc).replace(/[^a-z0-9]/g, '') === wantedRuc)
+      || companies.find(company => wantedName && dashboardCompanyKey(company.name) === wantedName);
+    select.value = linked ? dashboardCompanyReference(linked) : '';
+    if (linked) syncEditProjectCompany();
+    else {
+      document.getElementById('ep-ld-legalRepresentativeName').textContent = legal.legalRepresentative?.name || 'No vinculado';
+      document.getElementById('ep-ld-legalRepresentativeCedula').textContent = legal.legalRepresentative?.cedula || 'â€”';
+      document.getElementById('ep-add-board').hidden = false;
+      document.getElementById('ep-add-shareholder').hidden = false;
+    }
   }
 
   function collectEditTechnicalData() {
@@ -2242,6 +2309,198 @@ function shortProjectDescription(value, maxLength = 150) {
   }
 
   // ---- Modal de edición (inyectado si no existe) ----
+  let editProjectMap = null;
+  let editProjectMarker = null;
+  let editProjectGeocoder = null;
+  let editProjectAutocomplete = null;
+  let editProjectBoundary = null;
+  let editProjectDrawingBoundary = false;
+
+  function loadDashboardGoogleMaps(apiKey) {
+    if (window.google?.maps?.importLibrary) return Promise.resolve(window.google.maps);
+    if (window.__bank73GoogleMapsPromise) return window.__bank73GoogleMapsPromise;
+    window.__bank73GoogleMapsPromise = new Promise((resolve, reject) => {
+      const callbackName = '__bank73DashboardMapsReady';
+      window[callbackName] = () => { delete window[callbackName]; resolve(window.google.maps); };
+      const script = document.createElement('script');
+      script.async = true;
+      script.defer = true;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=es&region=PA&loading=async&callback=${callbackName}`;
+      script.onerror = () => { window.__bank73GoogleMapsPromise = null; reject(new Error('No se pudo cargar Google Maps')); };
+      document.head.appendChild(script);
+    });
+    return window.__bank73GoogleMapsPromise;
+  }
+
+  function dashboardAddressComponent(components, ...types) {
+    const match = (components || []).find(item => types.some(type => item.types?.includes(type)));
+    return match?.long_name || match?.longText || '';
+  }
+
+  function editProjectBoundaryPath() {
+    return editProjectBoundary?.getPath?.().getArray?.() || [];
+  }
+
+  function editProjectBoundaryGeoJson() {
+    const points = editProjectBoundaryPath();
+    if (points.length < 3) return null;
+    const ring = points.map(point => [point.lng(), point.lat()]);
+    ring.push([...ring[0]]);
+    return { type: 'Polygon', coordinates: [ring] };
+  }
+
+  function updateEditProjectMapControls(message = '') {
+    const draw = document.getElementById('editProjDrawBoundary');
+    const finish = document.getElementById('editProjFinishBoundary');
+    const clear = document.getElementById('editProjClearBoundary');
+    const status = document.getElementById('editProjMapStatus');
+    const count = editProjectBoundaryPath().length;
+    if (draw) {
+      draw.classList.toggle('is-active', editProjectDrawingBoundary);
+      draw.textContent = editProjectDrawingBoundary ? 'Dibujando…' : (count ? 'Redibujar finca madre' : 'Dibujar finca madre');
+    }
+    if (finish) finish.disabled = !editProjectDrawingBoundary || count < 3;
+    if (clear) clear.disabled = !count;
+    if (status) status.textContent = message || (count >= 3
+      ? `Perímetro definido con ${count} vértices; puedes arrastrarlos para ajustarlo.`
+      : editProjectDrawingBoundary ? `Marca al menos tres vértices (${count}/3).` : 'La dirección y el perímetro se pueden modificar.');
+  }
+
+  function clearEditProjectBoundary() {
+    editProjectBoundary?.setMap(null);
+    editProjectBoundary = null;
+    editProjectDrawingBoundary = false;
+    updateEditProjectMapControls();
+  }
+
+  function ensureEditProjectBoundary() {
+    if (editProjectBoundary || !editProjectMap) return editProjectBoundary;
+    editProjectBoundary = new google.maps.Polygon({
+      map: editProjectMap,
+      paths: [],
+      editable: true,
+      strokeColor: '#60a5fa',
+      strokeOpacity: 1,
+      strokeWeight: 3,
+      fillColor: '#3b82f6',
+      fillOpacity: 0.24
+    });
+    const path = editProjectBoundary.getPath();
+    ['insert_at', 'remove_at', 'set_at'].forEach(eventName => path.addListener(eventName, () => updateEditProjectMapControls()));
+    return editProjectBoundary;
+  }
+
+  function setEditProjectCoordinates(position) {
+    const lat = typeof position?.lat === 'function' ? position.lat() : Number(position?.lat);
+    const lng = typeof position?.lng === 'function' ? position.lng() : Number(position?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    document.getElementById('editProjLat').value = String(lat);
+    document.getElementById('editProjLng').value = String(lng);
+    editProjectMarker?.setPosition({ lat, lng });
+    editProjectMarker?.setVisible(true);
+  }
+
+  function applyEditProjectPlace(place) {
+    const components = place.address_components || place.addressComponents || [];
+    const formatted = String(place.formatted_address || place.formattedAddress || place.displayName || '').trim();
+    if (formatted) document.getElementById('editProjLocation').value = formatted;
+    document.getElementById('editProjProvince').value = dashboardAddressComponent(components, 'administrative_area_level_1');
+    document.getElementById('editProjDistrict').value = dashboardAddressComponent(components, 'administrative_area_level_2');
+    document.getElementById('editProjCorregimiento').value = dashboardAddressComponent(components, 'administrative_area_level_3', 'sublocality_level_1', 'locality');
+    document.getElementById('editProjCity').value = dashboardAddressComponent(components, 'locality', 'postal_town');
+    document.getElementById('editProjPlaceId').value = String(place.place_id || place.id || '');
+    const location = place.geometry?.location || place.location;
+    if (location) {
+      setEditProjectCoordinates(location);
+      editProjectMap?.panTo(location);
+      editProjectMap?.setZoom(17);
+    }
+  }
+
+  async function reverseGeocodeEditProject(position) {
+    setEditProjectCoordinates(position);
+    if (!editProjectGeocoder) return;
+    updateEditProjectMapControls('Buscando la dirección más cercana…');
+    try {
+      const { results } = await editProjectGeocoder.geocode({ location: position });
+      if (results?.[0]) applyEditProjectPlace(results[0]);
+      updateEditProjectMapControls(results?.[0] ? 'Dirección completada; puedes corregir los campos manualmente.' : 'Coordenadas guardadas sin dirección cercana.');
+    } catch (error) {
+      console.error('[admin project geocoding]', error);
+      updateEditProjectMapControls('Coordenadas guardadas; completa la dirección manualmente.');
+    }
+  }
+
+  async function initializeEditProjectMap(project) {
+    const mapElement = document.getElementById('editProjMap');
+    if (!mapElement) return;
+    try {
+      const config = await xfetch('/api/projects/config/maps');
+      const apiKey = String(config?.googleMapsBrowserApiKey || '').trim();
+      if (!apiKey) throw new Error('Google Maps no está configurado');
+      await loadDashboardGoogleMaps(apiKey);
+      if (!editProjectMap) {
+        mapElement.textContent = '';
+        editProjectMap = new google.maps.Map(mapElement, { center: { lat: 8.9824, lng: -79.5199 }, zoom: 8, mapTypeControl: false, streetViewControl: false });
+        editProjectMarker = new google.maps.Marker({ map: editProjectMap, draggable: true, visible: false });
+        const { Geocoder } = await google.maps.importLibrary('geocoding');
+        editProjectGeocoder = new Geocoder();
+        editProjectMarker.addListener('dragend', event => reverseGeocodeEditProject(event.latLng));
+        editProjectMap.addListener('click', event => {
+          if (editProjectDrawingBoundary) {
+            ensureEditProjectBoundary()?.getPath().push(event.latLng);
+            updateEditProjectMapControls();
+          } else reverseGeocodeEditProject(event.latLng);
+        });
+        const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+        editProjectAutocomplete = new PlaceAutocompleteElement();
+        editProjectAutocomplete.placeholder = 'Buscar otra dirección en Panamá';
+        editProjectAutocomplete.includedRegionCodes = ['pa'];
+        document.getElementById('editProjAutocompleteHost')?.replaceChildren(editProjectAutocomplete);
+        editProjectAutocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
+          const place = placePrediction.toPlace();
+          await place.fetchFields({ fields: ['addressComponents', 'displayName', 'formattedAddress', 'id', 'location', 'viewport'] });
+          applyEditProjectPlace(place);
+        });
+        document.getElementById('editProjDrawBoundary')?.addEventListener('click', () => {
+          clearEditProjectBoundary();
+          ensureEditProjectBoundary();
+          editProjectDrawingBoundary = true;
+          updateEditProjectMapControls('Pulsa sobre el mapa para marcar cada vértice.');
+        });
+        document.getElementById('editProjFinishBoundary')?.addEventListener('click', () => {
+          if (editProjectBoundaryPath().length >= 3) editProjectDrawingBoundary = false;
+          updateEditProjectMapControls();
+        });
+        document.getElementById('editProjClearBoundary')?.addEventListener('click', clearEditProjectBoundary);
+      }
+      clearEditProjectBoundary();
+      const rawLat = project?.coordinates?.lat;
+      const rawLng = project?.coordinates?.lng;
+      const lat = rawLat === null || rawLat === undefined || rawLat === '' ? NaN : Number(rawLat);
+      const lng = rawLng === null || rawLng === undefined || rawLng === '' ? NaN : Number(rawLng);
+      const bounds = new google.maps.LatLngBounds();
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        setEditProjectCoordinates({ lat, lng });
+        bounds.extend({ lat, lng });
+      } else editProjectMarker?.setVisible(false);
+      const ring = project?.parentParcelBoundary?.coordinates?.[0] || [];
+      const polygonPoints = ring.slice(0, -1).map(point => ({ lng: Number(point?.[0]), lat: Number(point?.[1]) })).filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lng));
+      if (polygonPoints.length >= 3) {
+        const polygon = ensureEditProjectBoundary();
+        polygon.setPath(polygonPoints);
+        polygonPoints.forEach(point => bounds.extend(point));
+      }
+      if (!bounds.isEmpty()) editProjectMap.fitBounds(bounds, 60);
+      else { editProjectMap.setCenter({ lat: 8.9824, lng: -79.5199 }); editProjectMap.setZoom(8); }
+      updateEditProjectMapControls();
+      setTimeout(() => google.maps.event.trigger(editProjectMap, 'resize'), 0);
+    } catch (error) {
+      console.error('[admin project map]', error);
+      mapElement.textContent = 'No se pudo cargar Google Maps. Los campos de dirección siguen siendo editables.';
+    }
+  }
+
   function ensureEditModal() {
     if (document.getElementById('editProjectModal')) return;
 
@@ -2272,20 +2531,39 @@ function shortProjectDescription(value, maxLength = 150) {
       </select>
     </div>
 
-    <div style="margin-top:10px;">
-      <label class="small muted">Ubicacion / direccion del proyecto</label>
-      <input id="editProjLocation" class="input" type="text" />
+    <div class="admin-project-location-grid">
+      <label class="small muted admin-project-location-wide">Ubicación / dirección del proyecto
+        <div id="editProjAutocompleteHost"></div>
+        <input id="editProjLocation" class="input" type="text" />
+      </label>
+      <label class="small muted">Provincia<input id="editProjProvince" class="input" type="text"></label>
+      <label class="small muted">Distrito<input id="editProjDistrict" class="input" type="text"></label>
+      <label class="small muted">Corregimiento<input id="editProjCorregimiento" class="input" type="text"></label>
+      <input id="editProjLat" type="hidden"><input id="editProjLng" type="hidden"><input id="editProjCity" type="hidden"><input id="editProjPlaceId" type="hidden">
+      <div id="editProjMap" class="admin-project-map" role="region" aria-label="Mapa del proyecto">Cargando mapa…</div>
+      <div class="admin-project-map-tools">
+        <button id="editProjDrawBoundary" class="btn small" type="button">Dibujar finca madre</button>
+        <button id="editProjFinishBoundary" class="btn small" type="button" disabled>Finalizar perímetro</button>
+        <button id="editProjClearBoundary" class="btn small" type="button" disabled>Eliminar perímetro</button>
+        <span id="editProjMapStatus" class="admin-project-map-status">La dirección y el perímetro se pueden modificar.</span>
+      </div>
     </div>
 
     <details style="margin-top:14px;">
       <summary class="small muted">Datos legales</summary>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
-        <label class="small muted">Promotor<input id="ep-ld-promoterName" class="input"></label>
-        <label class="small muted">Sociedad promotora<input id="ep-ld-promoterLegalName" class="input"></label>
-        <label class="small muted">RUC<input id="ep-ld-promoterRuc" class="input"></label>
+        <label class="small muted">Promotor<input id="ep-ld-promoterName" class="input" readonly></label>
+        <label class="small muted">Sociedad promotora<select id="ep-ld-promoterCompanySelect" class="input"><option value="">Sin sociedad vinculada</option></select></label>
+        <input id="ep-ld-promoterLegalName" type="hidden">
+        <label class="small muted">RUC<input id="ep-ld-promoterRuc" class="input" readonly></label>
         <input id="ep-ld-interimBank" type="hidden">
-        <label class="small muted">Fideicomiso<select id="ep-ld-trustApplies" class="input"><option value="false">No aplica</option><option value="true">Aplica</option></select></label>
+        <label class="small muted">Tipo de garantÃ­a<select id="ep-ld-guaranteeType" class="input"><option value="">No definida / No aplica</option><option value="trust">Fideicomiso</option><option value="mortgage">Hipoteca</option><option value="antichresis">Anticresis</option></select></label>
         <label id="ep-ld-trustNameLabel" class="small muted" hidden>Nombre fideicomiso<input id="ep-ld-trustName" class="input"></label>
+        <div style="grid-column:1/-1;border:1px solid #334155;border-radius:10px;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div><span class="small muted">Representante legal</span><div id="ep-ld-legalRepresentativeName">â€”</div></div>
+          <div><span class="small muted">CÃ©dula o pasaporte</span><div id="ep-ld-legalRepresentativeCedula">â€”</div></div>
+          <div class="small muted" style="grid-column:1/-1;">Estos datos proceden del perfil del promotor.</div>
+        </div>
       </div>
       <h4 style="margin:12px 0 8px;">Junta directiva</h4>
       <div id="ep-boardMembers"></div>
@@ -2309,8 +2587,9 @@ function shortProjectDescription(value, maxLength = 150) {
     document.getElementById('editProjCancel').addEventListener('click', () => { wrap.style.display = 'none'; });
     document.getElementById('ep-add-board')?.addEventListener('click', () => document.getElementById('ep-boardMembers')?.insertAdjacentHTML('beforeend', dashboardRepeatRow('board')));
     document.getElementById('ep-add-shareholder')?.addEventListener('click', () => document.getElementById('ep-shareholders')?.insertAdjacentHTML('beforeend', dashboardRepeatRow('shareholder')));
-    document.getElementById('ep-ld-trustApplies')?.addEventListener('change', event => {
-      const applies = event.target.value === 'true';
+    document.getElementById('ep-ld-promoterCompanySelect')?.addEventListener('change', syncEditProjectCompany);
+    document.getElementById('ep-ld-guaranteeType')?.addEventListener('change', event => {
+      const applies = event.target.value === 'trust';
       const label = document.getElementById('ep-ld-trustNameLabel');
       const input = document.getElementById('ep-ld-trustName');
       if (label) label.hidden = !applies;
@@ -2335,16 +2614,27 @@ function shortProjectDescription(value, maxLength = 150) {
       if (!name) { alert('El nombre no puede estar vacío'); return; }
 
       try {
-  let locationContext = {};
-  try {
-    locationContext = JSON.parse(wrap.dataset.locationContext || '{}');
-  } catch (_) {}
   const locationText = document.getElementById('editProjLocation')?.value?.trim() || '';
+  const lat = Number(document.getElementById('editProjLat')?.value);
+  const lng = Number(document.getElementById('editProjLng')?.value);
   const payload = {
     name,
     description,
     projectType,
-    location: { ...locationContext, text: locationText }
+    location: {
+      text: locationText,
+      address: locationText,
+      province: document.getElementById('editProjProvince')?.value?.trim() || '',
+      district: document.getElementById('editProjDistrict')?.value?.trim() || '',
+      corregimiento: document.getElementById('editProjCorregimiento')?.value?.trim() || '',
+      city: document.getElementById('editProjCity')?.value?.trim() || '',
+      googlePlaceId: document.getElementById('editProjPlaceId')?.value?.trim() || '',
+      coordinates: {
+        lat: Number.isFinite(lat) ? lat : null,
+        lng: Number.isFinite(lng) ? lng : null
+      }
+    },
+    parentParcelBoundary: editProjectBoundaryGeoJson()
   };
   payload.legalData = collectEditLegalData();
 
@@ -2386,6 +2676,25 @@ function shortProjectDescription(value, maxLength = 150) {
     });
   }
 
+  function syncAdminAverageSalePrice() {
+    const volume = parsePromoterNumber(document.getElementById('pp-developedVolume')?.value);
+    const units = parsePromoterNumber(document.getElementById('pp-developedUnits')?.value);
+    const average = volume !== '' && volume > 0 && units !== '' && units > 0 ? volume / units : '';
+    const target = document.getElementById('pp-averageProjectTicket');
+    if (target) target.value = formatPromoterMoney(average);
+  }
+
+  function bindAdminAverageSalePrice() {
+    ['pp-developedVolume', 'pp-developedUnits'].forEach(id => {
+      const input = document.getElementById(id);
+      if (!input || input.dataset.averageBound === '1') return;
+      input.dataset.averageBound = '1';
+      input.addEventListener('input', syncAdminAverageSalePrice);
+      input.addEventListener('blur', syncAdminAverageSalePrice);
+    });
+    syncAdminAverageSalePrice();
+  }
+
   function renderAdminPromoterCompanies(companies = []) {
     const container = document.getElementById('pp-companies');
     if (!container) return;
@@ -2395,34 +2704,59 @@ function shortProjectDescription(value, maxLength = 150) {
       const row = document.createElement('div');
       row.dataset.companyRow = '';
       row.dataset.companyId = company.companyId || company._id || '';
-      row.style.cssText = 'display:block;border:1px solid #334155;border-radius:10px;padding:10px;background:#18212b;';
+      row.className = 'admin-promoter-company';
       row.innerHTML = `
-        <div style="display:grid;grid-template-columns:minmax(190px,1fr) 135px minmax(180px,1fr) auto auto;gap:8px;align-items:end;">
+        <div class="admin-promoter-company-main">
           <label>Nombre<input class="input" data-company-name type="text"></label>
           <label>Año de constitución<input class="input" data-company-year type="number" min="1800" max="${new Date().getFullYear()}" step="1"></label>
           <label>RUC<input class="input" data-company-ruc type="text"></label>
           <label style="display:flex;align-items:center;gap:5px;min-height:38px;"><input data-company-primary type="radio" name="admin-primary-company"> Principal</label>
           <button class="btn small" data-remove-company type="button">Eliminar</button>
         </div>
-        <div style="margin-top:10px;padding-top:10px;border-top:1px solid #334155;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong class="small">Junta accionarial</strong><button class="btn small" data-add-company-shareholder type="button">+ Accionista</button></div>
+        <div class="admin-promoter-company-section admin-promoter-company-legal">
+          <strong class="small" style="grid-column:1/-1;">Datos legales y laborales</strong>
+          <label>Representante legal<input class="input" data-company-legal-representative="name" type="text"></label>
+          <label>Cédula o pasaporte<input class="input" data-company-legal-representative="cedula" type="text"></label>
+          <label>Aviso de operación<input class="input" data-company-operation-notice type="text"></label>
+          <label>Inscrita como empleadora en la CSS<select class="input" data-company-css-employer><option value="">No definido</option><option value="true">Sí</option><option value="false">No</option></select></label>
+        </div>
+        <div class="admin-promoter-company-section">
+          <div class="admin-promoter-company-section-head"><strong class="small">Junta directiva</strong><button class="btn small" data-add-company-board-member type="button">+ Directivo</button></div>
+          <div data-company-board-members></div>
+        </div>
+        <div class="admin-promoter-company-section">
+          <div class="admin-promoter-company-section-head"><strong class="small">Junta accionarial</strong><button class="btn small" data-add-company-shareholder type="button">+ Accionista</button></div>
           <div data-company-shareholders></div>
         </div>`;
       row.querySelector('[data-company-name]').value = company.name || '';
       row.querySelector('[data-company-year]').value = company.incorporationYear ?? '';
       row.querySelector('[data-company-ruc]').value = company.ruc || '';
+      row.querySelector('[data-company-legal-representative="name"]').value = company.legalRepresentative?.name || '';
+      row.querySelector('[data-company-legal-representative="cedula"]').value = company.legalRepresentative?.cedula || '';
+      row.querySelector('[data-company-operation-notice]').value = company.operationNotice || '';
+      row.querySelector('[data-company-css-employer]').value = typeof company.cssEmployerRegistered === 'boolean' ? String(company.cssEmployerRegistered) : '';
       row.querySelector('[data-company-primary]').checked = !!company.isPrimary || (!rows.some(item => item.isPrimary) && index === 0);
+      row.querySelector('[data-company-board-members]').innerHTML = (company.boardMembers || []).map(adminCompanyBoardMemberRow).join('');
       row.querySelector('[data-company-shareholders]').innerHTML = (company.shareholders || []).map(adminCompanyShareholderRow).join('');
       container.appendChild(row);
     });
   }
 
   function adminCompanyShareholderRow(item = {}) {
-    return `<div data-company-shareholder-row style="display:grid;grid-template-columns:1fr 1fr 120px auto;gap:8px;align-items:end;margin-top:8px;">
+    return `<div class="admin-company-shareholder-row" data-company-shareholder-row>
       <label>Nombre<input class="input" data-company-shareholder="name" value="${escapeHtml(item.name || '')}"></label>
       <label>Cédula<input class="input" data-company-shareholder="cedula" value="${escapeHtml(item.cedula || '')}"></label>
       <label>Porcentaje<input class="input" data-company-shareholder="percentage" type="number" min="0.01" max="100" step="any" value="${item.percentage ?? ''}"></label>
       <button class="btn small" data-remove-company-shareholder type="button">Quitar</button>
+    </div>`;
+  }
+
+  function adminCompanyBoardMemberRow(item = {}) {
+    return `<div class="admin-company-board-row" data-company-board-member-row>
+      <label>Nombre<input class="input" data-company-board-member="name" value="${escapeHtml(item.name || '')}"></label>
+      <label>Cédula<input class="input" data-company-board-member="cedula" value="${escapeHtml(item.cedula || '')}"></label>
+      <label>Cargo<input class="input" data-company-board-member="position" value="${escapeHtml(item.position || '')}"></label>
+      <button class="btn small" data-remove-company-board-member type="button">Quitar</button>
     </div>`;
   }
 
@@ -2433,6 +2767,19 @@ function shortProjectDescription(value, maxLength = 150) {
       name: row.querySelector('[data-company-name]')?.value.trim() || '',
       incorporationYear: parsePromoterNumber(row.querySelector('[data-company-year]')?.value),
       ruc: row.querySelector('[data-company-ruc]')?.value.trim() || '',
+      legalRepresentative: {
+        name: row.querySelector('[data-company-legal-representative="name"]')?.value.trim() || '',
+        cedula: row.querySelector('[data-company-legal-representative="cedula"]')?.value.trim() || ''
+      },
+      boardMembers: Array.from(row.querySelectorAll('[data-company-board-member-row]')).map(member => ({
+        name: member.querySelector('[data-company-board-member="name"]')?.value.trim() || '',
+        cedula: member.querySelector('[data-company-board-member="cedula"]')?.value.trim() || '',
+        position: member.querySelector('[data-company-board-member="position"]')?.value.trim() || ''
+      })),
+      operationNotice: row.querySelector('[data-company-operation-notice]')?.value.trim() || '',
+      cssEmployerRegistered: row.querySelector('[data-company-css-employer]')?.value === ''
+        ? null
+        : row.querySelector('[data-company-css-employer]')?.value === 'true',
       shareholders: Array.from(row.querySelectorAll('[data-company-shareholder-row]')).map(shareholder => ({
         name: shareholder.querySelector('[data-company-shareholder="name"]')?.value.trim() || '',
         cedula: shareholder.querySelector('[data-company-shareholder="cedula"]')?.value.trim() || '',
@@ -2446,6 +2793,11 @@ function shortProjectDescription(value, maxLength = 150) {
     if (companies.length && !companies.some(company => company.isPrimary)) companies[0].isPrimary = true;
     if (validate) companies.forEach(company => {
       if (!company.ruc) throw new Error(`Indica el RUC de ${company.name}.`);
+      if (!company.legalRepresentative.name || !company.legalRepresentative.cedula) throw new Error(`Completa el representante legal y su identificación en ${company.name}.`);
+      if (!company.boardMembers.length) throw new Error(`Añade al menos un miembro de la junta directiva de ${company.name}.`);
+      if (company.boardMembers.some(item => !item.name || !item.cedula || !item.position)) throw new Error(`Completa nombre, cédula y cargo de la junta directiva de ${company.name}.`);
+      if (!company.operationNotice) throw new Error(`Indica el aviso de operación de ${company.name}.`);
+      if (typeof company.cssEmployerRegistered !== 'boolean') throw new Error(`Indica si ${company.name} está inscrita como empleadora en la CSS.`);
       if (!company.shareholders.length) throw new Error(`Añade al menos un accionista a ${company.name}.`);
       if (company.shareholders.some(item => !item.name || !item.cedula || !(item.percentage > 0) || item.percentage > 100)) {
         throw new Error(`Completa nombre, cédula y porcentaje de todos los accionistas de ${company.name}.`);
@@ -2493,7 +2845,7 @@ function shortProjectDescription(value, maxLength = 150) {
     wrap.className = 'admin-editor-backdrop';
     wrap.innerHTML = `
       <div class="admin-editor-dialog admin-editor-dialog--profile" role="dialog" aria-modal="true" aria-labelledby="promoterProfileTitle">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
+        <div class="admin-profile-header">
           <div>
             <h3 id="promoterProfileTitle" style="margin:0;font-size:1.1rem;">Perfil del promotor</h3>
             <div id="promoterProfileUser" class="small muted"></div>
@@ -2501,6 +2853,7 @@ function shortProjectDescription(value, maxLength = 150) {
           <button id="promoterProfileClose" class="btn small" style="background:#2a323d;">Cerrar</button>
         </div>
 
+        <div class="admin-profile-content">
         <div class="small muted" style="display:block;margin-bottom:10px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">
             <span>Sociedades promotoras</span>
@@ -2528,11 +2881,11 @@ function shortProjectDescription(value, maxLength = 150) {
           <label class="small muted">Unidades desarrolladas
             <input id="pp-developedUnits" class="input" type="number" min="0" step="1" placeholder="Ej: 120 viviendas/locales" />
           </label>
-          <label class="small muted">Volumen total desarrollado (B/.)
-            <input id="pp-developedVolume" class="input" type="text" inputmode="decimal" placeholder="Ej: 25,000,000.00" title="Importe económico total desarrollado durante la trayectoria de la promotora" />
+          <label class="small muted">Volumen total de ventas (B/.)
+            <input id="pp-developedVolume" class="input" type="text" inputmode="decimal" placeholder="Ej: 25,000,000.00" title="Importe total de ventas acumulado durante la trayectoria de la promotora" />
           </label>
-          <label class="small muted">Ticket medio de proyecto (B/.)
-            <input id="pp-averageProjectTicket" class="input" type="text" inputmode="decimal" placeholder="Ej: 4,500,000.00" />
+          <label class="small muted">Precio promedio de venta (B/.)
+            <input id="pp-averageProjectTicket" class="input" type="text" inputmode="decimal" placeholder="Se calcula automáticamente" readonly title="Volumen total de ventas dividido entre las unidades desarrolladas" />
           </label>
         </div>
 
@@ -2574,7 +2927,8 @@ function shortProjectDescription(value, maxLength = 150) {
         </label>
         <div class="small muted" style="margin-top:8px;">Clasificación actual: <span id="pp-category">No definido</span></div>
 
-        <div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end;">
+        </div>
+        <div class="admin-profile-footer">
           <button id="promoterProfileCancel" class="btn">Cancelar</button>
           <button id="promoterProfileSave" class="btn small">Guardar</button>
         </div>
@@ -2587,7 +2941,10 @@ function shortProjectDescription(value, maxLength = 150) {
     document.getElementById('promoterProfileCancel').addEventListener('click', close);
     document.getElementById('pp-addCompany').addEventListener('click', () => {
       const companies = readAdminPromoterCompanies(false);
-      renderAdminPromoterCompanies([...companies, { name: '', incorporationYear: '', ruc: '', shareholders: [], isPrimary: companies.length === 0 }]);
+      renderAdminPromoterCompanies([...companies, {
+        name: '', incorporationYear: '', ruc: '', legalRepresentative: { name: '', cedula: '' },
+        boardMembers: [], operationNotice: '', cssEmployerRegistered: null, shareholders: [], isPrimary: companies.length === 0
+      }]);
     });
     document.getElementById('pp-companies').addEventListener('click', event => {
       const addShareholder = event.target.closest('[data-add-company-shareholder]');
@@ -2598,6 +2955,16 @@ function shortProjectDescription(value, maxLength = 150) {
       const removeShareholder = event.target.closest('[data-remove-company-shareholder]');
       if (removeShareholder) {
         removeShareholder.closest('[data-company-shareholder-row]')?.remove();
+        return;
+      }
+      const addBoardMember = event.target.closest('[data-add-company-board-member]');
+      if (addBoardMember) {
+        addBoardMember.closest('[data-company-row]')?.querySelector('[data-company-board-members]')?.insertAdjacentHTML('beforeend', adminCompanyBoardMemberRow());
+        return;
+      }
+      const removeBoardMember = event.target.closest('[data-remove-company-board-member]');
+      if (removeBoardMember) {
+        removeBoardMember.closest('[data-company-board-member-row]')?.remove();
         return;
       }
       const removeButton = event.target.closest('[data-remove-company]');
@@ -2697,6 +3064,7 @@ function shortProjectDescription(value, maxLength = 150) {
     document.getElementById('pp-notes').value = profile.notes || '';
     document.getElementById('pp-category').textContent = user.promoterCategory || 'No definido';
     bindPromoterMoneyInputs();
+    bindAdminAverageSalePrice();
     wrap.style.display = 'flex';
   }
 
@@ -2880,7 +3248,7 @@ function shortProjectDescription(value, maxLength = 150) {
       ${fundingMetric('Años de experiencia', String(p.yearsExperience ?? 'No informado'))}
       ${fundingMetric('Proyectos entregados', String(p.deliveredProjects ?? 'No informado'))}
       ${fundingMetric('Proyectos activos', String(p.activeProjects ?? 'No informado'))}
-      ${fundingMetric('Volumen desarrollado', p.developedVolume == null ? 'No informado' : fundingMoney(p.developedVolume))}
+      ${fundingMetric('Volumen total de ventas', p.developedVolume == null ? 'No informado' : fundingMoney(p.developedVolume))}
       ${fundingMetric('Unidades desarrolladas', String(p.developedUnits ?? 'No informado'))}
       ${fundingMetric('Experiencia bancaria', p.bankFinancingExperience || 'No informada')}
     </div>`;
@@ -3556,12 +3924,13 @@ if (pEdit) {
     document.getElementById('editProjDesc').value = proj.description || '';
     document.getElementById('editProjType').value = proj.projectType || proj.tipoProyecto || '';
     document.getElementById('editProjLocation').value = proj.location || proj.address || '';
-    modal.dataset.locationContext = JSON.stringify({
-      address: proj.address || '',
-      city: proj.city || '',
-      province: proj.province || '',
-      coordinates: proj.coordinates || { lat: null, lng: null }
-    });
+    document.getElementById('editProjProvince').value = proj.province || '';
+    document.getElementById('editProjDistrict').value = proj.district || '';
+    document.getElementById('editProjCorregimiento').value = proj.corregimiento || '';
+    document.getElementById('editProjCity').value = proj.city || '';
+    document.getElementById('editProjPlaceId').value = proj.googlePlaceId || '';
+    document.getElementById('editProjLat').value = proj.coordinates?.lat === null || proj.coordinates?.lat === undefined ? '' : String(proj.coordinates.lat);
+    document.getElementById('editProjLng').value = proj.coordinates?.lng === null || proj.coordinates?.lng === undefined ? '' : String(proj.coordinates.lng);
     const legal = proj.legalData || {};
     modal.dataset.legalAssessment = JSON.stringify(legal.assessment || {});
     modal.dataset.promoterEntryMode = legal.promoterEntryMode || (proj.assignedPromoters?.length ? 'registered' : 'manual');
@@ -3570,13 +3939,15 @@ if (pEdit) {
     document.getElementById('ep-ld-promoterLegalName').value = legal.promoterLegalName || '';
     document.getElementById('ep-ld-promoterRuc').value = legal.promoterRuc || '';
     document.getElementById('ep-ld-interimBank').value = legal.interimBank || '';
-    document.getElementById('ep-ld-trustApplies').value = legal.trustApplies ? 'true' : 'false';
+    document.getElementById('ep-ld-guaranteeType').value = legal.guaranteeType || (legal.trustApplies ? 'trust' : '');
     document.getElementById('ep-ld-trustName').value = legal.trustName || '';
-    document.getElementById('ep-ld-trustNameLabel').hidden = !legal.trustApplies;
+    document.getElementById('ep-ld-trustNameLabel').hidden = (legal.guaranteeType || (legal.trustApplies ? 'trust' : '')) !== 'trust';
     document.getElementById('ep-boardMembers').innerHTML = (legal.boardMembers || []).map(item => dashboardRepeatRow('board', item)).join('');
     document.getElementById('ep-shareholders').innerHTML = (legal.shareholders || []).map(item => dashboardRepeatRow('shareholder', item)).join('');
+    await loadEditProjectCompanies(proj, legal);
 
     modal.style.display = 'flex';
+    await initializeEditProjectMap(proj);
   } catch (err) {
     alert(err.message || 'No se pudo abrir el editor');
   }

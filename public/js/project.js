@@ -3373,6 +3373,7 @@ if (!isPeriodView) try {
   if (summaryKpisEl) {
     const financeTotals = financial.totals || {};
     const estimateSales = Number(kpis.inventoryValue || 0);
+    const estimatedPriceUnits = Number(kpis.inventoryEstimatedUnitCount || 0);
     const soldValue = Number(kpis.soldValue || 0);
     const soldPct = estimateSales > 0 ? Number(kpis.soldValuePct || soldValue / estimateSales * 100) : 0;
     const estimateCosts = Number(financeTotals.budgetApproved ?? project.budgetApproved ?? 0);
@@ -3389,7 +3390,9 @@ if (!isPeriodView) try {
         <div class="summary-overview-progress" aria-label="${progress.toFixed(1)}%"><i><b style="width:${Math.min(100, Math.max(0, progress))}%"></b></i><strong>${progress.toFixed(1)}%</strong></div>
       </article>`;
     summaryKpisEl.innerHTML = [
-      band('sales', 'Ventas', 'Estimación total de ventas', estimateSales, 'Vendido', soldValue, soldPct),
+      band('sales', 'Ventas', estimatedPriceUnits
+        ? `Estimación total de ventas (${estimatedPriceUnits} sin precio estimadas por media)`
+        : 'Estimación total de ventas', estimateSales, 'Vendido', soldValue, soldPct),
       band('costs', 'Costes', 'Estimación total de costes', estimateCosts, 'Gasto', spent, spentPct),
       band('finance', 'Financiamiento', 'Monto de financiamiento aprobado', approvedFinance, 'Desembolsado', disbursed, disbursedPct)
     ].join('');
@@ -3423,14 +3426,28 @@ if (!isPeriodView) try {
     'No definido';
 
   const legalData = project.legalData || {};
+  const propertyRegimeLabels = {
+    horizontal_property: 'Propiedad Horizontal (PH)',
+    individual_without_association: 'Finca individual sin Asociación',
+    individual_with_residents_association: 'Finca individual con Asociación de Residentes',
+    horizontal_property_in_process: 'Propiedad Horizontal en proceso',
+    not_horizontal_property: 'No sujeto a Propiedad Horizontal',
+    undetermined: 'Pendiente de definir'
+  };
+  const guaranteeTypeLabels = {
+    trust: 'Fideicomiso',
+    mortgage: 'Hipoteca',
+    antichresis: 'Anticresis'
+  };
   document.getElementById('summaryLegalDataBox')?.remove();
   const legalRows = [
     ['Promotor', legalData.promoterName],
     ['Sociedad promotora', legalData.promoterLegalName || project.legalCompanyName || project.sociedad],
     ['RUC', legalData.promoterRuc],
-    ['Fideicomiso', legalData.trustApplies ? 'Aplica' : 'No aplica'],
-    ['Nombre del fideicomiso', legalData.trustName],
-    ['Representantes legales', (legalData.legalRepresentatives || legalData.representantesLegales || []).map(x => x.name || x.nombre || x).filter(Boolean).join(', ')]
+    ['Régimen legal', propertyRegimeLabels[project.propertyRegime] || 'No definido'],
+    ['Tipo de garantía', guaranteeTypeLabels[legalData.guaranteeType] || (legalData.trustApplies ? 'Fideicomiso' : 'No definida / No aplica')],
+    ['Fideicomiso', legalData.trustName],
+    ['Representante legal', [legalData.legalRepresentative?.name, legalData.legalRepresentative?.cedula].filter(Boolean).join(' - ')]
   ].filter(([, value]) => String(value || '').trim());
   const boardRows = (legalData.boardMembers || []).map(item =>
     [item.name, item.cedula, item.position].filter(Boolean).join(' - ')
@@ -10656,8 +10673,8 @@ function financeRequirementInputGuidance(title) {
 const REQUIREMENT_PROMOTER_FIELDS = [
   ['yearsExperience','Años de experiencia','number'], ['deliveredProjects','Proyectos entregados','number'],
   ['activeProjects','Proyectos activos','number'], ['developedUnits','Unidades desarrolladas','number'],
-  ['countries','Países de operación','list'], ['developedVolume','Volumen total desarrollado','number'],
-  ['averageProjectTicket','Ticket medio de proyecto','number'], ['bankFinancingExperience','Experiencia con financiación bancaria','yesno'],
+  ['countries','Países de operación','list'], ['developedVolume','Volumen total de ventas','number'],
+  ['averageProjectTicket','Precio promedio de venta','number'], ['bankFinancingExperience','Experiencia con financiación bancaria','yesno'],
   ['banksWorkedWith','Bancos con los que ha trabajado','list'], ['onTimeDeliveryHistory','Historial de entregas a tiempo','text'],
   ['incidentHistory','Historial de incidencias legales o técnicas','text'], ['documentationLevel','Nivel de documentación disponible','doclevel']
 ];
@@ -14412,13 +14429,21 @@ function deselectAllVisible() {
   tramite_legal_activado: 0,
   escriturado_traspasado: 0,
   vivienda_entregada: 0,
-  valor: 0
+  valor: 0,
+  unidadesPrecioEstimado: 0,
+  precioMedioConocido: 0
 };
 
+const preciosConocidos = units.map(u => Number(ventasMap.get(String(u._id))?.precioVenta || 0)).filter(precio => precio > 0);
+resumen.precioMedioConocido = preciosConocidos.length
+  ? preciosConocidos.reduce((sum, precio) => sum + precio, 0) / preciosConocidos.length
+  : 0;
 units.forEach(u => {
   const estado = normalizeUnitEstadoFrontend(u.estado);
 resumen[estado] = (resumen[estado] || 0) + 1;
-  resumen.valor += Number(ventasMap.get(String(u._id))?.precioVenta || 0);
+  const precio = Number(ventasMap.get(String(u._id))?.precioVenta || 0);
+  resumen.valor += precio > 0 ? precio : resumen.precioMedioConocido;
+  if (!(precio > 0) && resumen.precioMedioConocido > 0) resumen.unidadesPrecioEstimado += 1;
 });
 
 kpisDiv.innerHTML = [
@@ -14429,7 +14454,9 @@ kpisDiv.innerHTML = [
   { key: 'legal', label: 'Trámite legal', value: resumen.tramite_legal_activado || 0, sub: 'En proceso' },
   { key: 'escriturado', label: 'Traspasados', value: resumen.escriturado_traspasado || 0, sub: 'Cerradas' },
   { key: 'entregada', label: 'Vivienda entregada', value: resumen.vivienda_entregada || 0, sub: 'Entregas' },
-  { key: 'valor', label: 'Estimación total de ventas', value: formatProjectMoney(resumen.valor || 0), sub: 'Precio de venta acumulado' }
+  { key: 'valor', label: 'Estimación total de ventas', value: formatProjectMoney(resumen.valor || 0), sub: resumen.unidadesPrecioEstimado
+    ? `${resumen.unidadesPrecioEstimado} unidades sin precio estimadas con la media`
+    : (preciosConocidos.length ? 'Todos los precios informados' : 'Pendiente de informar precios') }
 ].map(item => `
   <div class="commercial-kpi-card commercial-kpi-${item.key}">
     <span class="commercial-kpi-label">${item.label}</span>

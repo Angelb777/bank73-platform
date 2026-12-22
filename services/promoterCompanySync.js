@@ -8,6 +8,14 @@ function plainShareholders(items = []) {
   }));
 }
 
+function plainBoardMembers(items = []) {
+  return (Array.isArray(items) ? items : []).map(item => ({
+    name: String(item?.name || '').trim(),
+    cedula: String(item?.cedula || '').trim(),
+    position: String(item?.position || '').trim()
+  }));
+}
+
 async function syncPromoterCompaniesToProjects(user) {
   const companies = Array.isArray(user?.promoterProfile?.companies)
     ? user.promoterProfile.companies
@@ -18,19 +26,39 @@ async function syncPromoterCompaniesToProjects(user) {
   const operations = companies.map(company => {
     const companyId = String(company?.companyId || company?._id || '').trim();
     if (!companyId) return null;
+    const escapeRegex = value => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const legacyMatches = [];
+    if (String(company.ruc || '').trim()) {
+      legacyMatches.push({ 'legalData.promoterRuc': new RegExp(`^${escapeRegex(String(company.ruc).trim())}$`, 'i') });
+    }
+    if (String(company.name || '').trim()) {
+      legacyMatches.push({ 'legalData.promoterLegalName': new RegExp(`^${escapeRegex(String(company.name).trim())}$`, 'i') });
+    }
     return {
       updateMany: {
         filter: {
           tenantKey,
           assignedPromoters: user._id,
-          'legalData.promoterEntryMode': 'registered',
-          'legalData.promoterCompanyId': companyId
+          $or: [
+            { 'legalData.promoterCompanyId': companyId },
+            {
+              'legalData.promoterCompanyId': { $in: ['', null] },
+              $or: legacyMatches.length ? legacyMatches : [{ _id: null }]
+            }
+          ]
         },
         update: {
           $set: {
+            'legalData.promoterEntryMode': 'registered',
+            'legalData.promoterCompanyId': companyId,
             'legalData.promoterName': user.name || user.email || '',
             'legalData.promoterLegalName': company.name || '',
             'legalData.promoterRuc': company.ruc || '',
+            'legalData.legalRepresentative': {
+              name: company.legalRepresentative?.name || '',
+              cedula: company.legalRepresentative?.cedula || ''
+            },
+            'legalData.boardMembers': plainBoardMembers(company.boardMembers),
             'legalData.shareholders': plainShareholders(company.shareholders)
           }
         }

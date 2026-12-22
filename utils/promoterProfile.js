@@ -24,6 +24,21 @@ function sanitizeCompanyShareholders(items = []) {
   return shareholders;
 }
 
+function sanitizeCompanyBoardMembers(items = []) {
+  const boardMembers = (Array.isArray(items) ? items : []).slice(0, 50).map(item => ({
+    name: String(item?.name || '').trim().slice(0, 180),
+    cedula: String(item?.cedula || item?.identification || '').trim().slice(0, 80),
+    position: String(item?.position || item?.cargo || '').trim().slice(0, 120)
+  })).filter(item => item.name || item.cedula || item.position);
+
+  if (boardMembers.some(item => !item.name || !item.cedula || !item.position)) {
+    const err = new Error('Cada miembro de la junta directiva debe tener nombre, cédula y cargo.');
+    err.status = 400;
+    throw err;
+  }
+  return boardMembers;
+}
+
 function sanitizePromoterProfile(input = {}, options = {}) {
   const { requireAny = false, strictNumbers = false } = options;
   const hasAny = input && typeof input === 'object' && Object.values(input).some(v => {
@@ -75,13 +90,28 @@ function sanitizePromoterProfile(input = {}, options = {}) {
     name: String(company?.name ?? company?.companyName ?? '').trim().slice(0, 180),
     incorporationYear: toNum(company?.incorporationYear ?? company?.year),
     ruc: String(company?.ruc ?? company?.RUC ?? '').trim().slice(0, 120),
+    legalRepresentative: {
+      name: String(company?.legalRepresentative?.name ?? company?.representanteLegal?.name ?? company?.representanteLegalNombre ?? '').trim().slice(0, 180),
+      cedula: String(company?.legalRepresentative?.cedula ?? company?.legalRepresentative?.identification ?? company?.representanteLegal?.cedula ?? company?.representanteLegalCedula ?? '').trim().slice(0, 80)
+    },
+    boardMembers: sanitizeCompanyBoardMembers(company?.boardMembers ?? company?.juntaDirectiva),
+    operationNotice: String(company?.operationNotice ?? company?.avisoOperacion ?? '').trim().slice(0, 180),
+    cssEmployerRegistered: typeof company?.cssEmployerRegistered === 'boolean'
+      ? company.cssEmployerRegistered
+      : (company?.cssEmployerRegistered === 'true' || company?.inscritaCss === 'true' || company?.inscritaCss === true
+        ? true
+        : (company?.cssEmployerRegistered === 'false' || company?.inscritaCss === 'false' || company?.inscritaCss === false ? false : null)),
     shareholders: sanitizeCompanyShareholders(company?.shareholders ?? company?.accionistas),
     isPrimary: !!company?.isPrimary
   })).filter(company => company.name || company.incorporationYear !== null);
   const legacyName = String(input.companyName ?? input.sociedad ?? input.nombreSociedad ?? '').trim().slice(0, 180);
   const legacyYear = toNum(input.incorporationYear ?? input.anioConstitucion);
   if (!companies.length && (legacyName || legacyYear !== null)) {
-    companies = [{ companyId: randomUUID(), name: legacyName, incorporationYear: legacyYear, ruc: '', shareholders: [], isPrimary: true }];
+    companies = [{
+      companyId: randomUUID(), name: legacyName, incorporationYear: legacyYear, ruc: '',
+      legalRepresentative: { name: '', cedula: '' }, boardMembers: [], operationNotice: '',
+      cssEmployerRegistered: null, shareholders: [], isPrimary: true
+    }];
   }
   if (companies.some(company => !company.name || !Number.isInteger(company.incorporationYear) || company.incorporationYear < 1800 || company.incorporationYear > currentYear)) {
     const err = new Error(`Cada sociedad debe tener nombre y un año de constitución entre 1800 y ${currentYear}.`);
@@ -93,6 +123,11 @@ function sanitizePromoterProfile(input = {}, options = {}) {
     companies = companies.slice(0, 30).map((company, index) => ({ ...company, isPrimary: index === (primaryIndex >= 0 ? primaryIndex : 0) }));
   }
   const primaryCompany = companies.find(company => company.isPrimary) || companies[0];
+  const developedVolume = toNum(input.developedVolume ?? input.totalSalesVolume ?? input.volumenVentas ?? input.volumenDesarrollado ?? input.volumenTotalDesarrollado);
+  const developedUnits = toNum(input.developedUnits ?? input.unidadesDesarrolladas);
+  const averageProjectTicket = developedVolume !== null && developedVolume > 0 && developedUnits !== null && developedUnits > 0
+    ? developedVolume / developedUnits
+    : null;
   const sanitizeTeamContact = (area) => {
     const contact = input.teamContacts?.[area] || {};
     return {
@@ -112,9 +147,9 @@ function sanitizePromoterProfile(input = {}, options = {}) {
     yearsExperience: toNum(input.yearsExperience ?? input.aniosExperiencia),
     deliveredProjects: toNum(input.deliveredProjects ?? input.proyectosEntregados),
     activeProjects: toNum(input.activeProjects ?? input.proyectosActivos),
-    developedVolume: toNum(input.developedVolume ?? input.volumenDesarrollado ?? input.volumenTotalDesarrollado),
-    developedUnits: toNum(input.developedUnits ?? input.unidadesDesarrolladas),
-    averageProjectTicket: toNum(input.averageProjectTicket ?? input.ticketMedioProyecto),
+    developedVolume,
+    developedUnits,
+    averageProjectTicket,
     employeeCount: toWholeNum(input.employeeCount ?? input.numeroEmpleados ?? input.numEmployees),
     bankFinancingExperience: normalizeYesNo(input.bankFinancingExperience ?? input.experienciaFinanciacionBancaria),
     banksWorkedWith: Array.from(new Set((Array.isArray(input.banksWorkedWith)

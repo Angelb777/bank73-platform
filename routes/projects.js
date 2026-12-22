@@ -19,6 +19,7 @@ const ProjectFinance    = require('../models/ProjectFinance');
 const ProjectFunding    = require('../models/ProjectFunding');
 const UnitTechnicalProgress = require('../models/UnitTechnicalProgress');
 const { calculateFundingScore } = require('../services/fundingScoring');
+const { estimateProjectSales } = require('../services/fundingMetrics');
 const { buildViewer3DUnitRecord } = require('../services/viewer3d_unit_record');
 const { normalizePhaseRequirements, REQUIREMENT_TITLES } = require('../services/phaseRequirements');
 const { dateInReportPeriod, anyDateInReportPeriod, buildPeriodActivity } = require('../services/reportActivity');
@@ -181,12 +182,21 @@ function sanitizeLegalData(raw = {}) {
     .map(mapper)
     .filter(item => Object.values(item).some(value => String(value ?? '').trim() !== '' && Number(value || 0) !== 0));
 
+  const rawGuaranteeType = String(raw.guaranteeType || '').trim().toLowerCase();
+  const guaranteeType = (Project.GUARANTEE_TYPES || []).includes(rawGuaranteeType)
+    ? rawGuaranteeType
+    : (raw.trustApplies ? 'trust' : '');
+
   return {
     promoterEntryMode: raw.promoterEntryMode === 'registered' ? 'registered' : 'manual',
     promoterCompanyId: String(raw.promoterCompanyId || '').trim().slice(0, 80),
     promoterName: String(raw.promoterName || '').trim().slice(0, 180),
     promoterLegalName: String(raw.promoterLegalName || raw.legalCompanyName || raw.sociedad || raw.companyName || raw.promoterSociety || raw.debtorLegalName || '').trim(),
     promoterRuc: String(raw.promoterRuc || raw.ruc || raw.RUC || '').trim().slice(0, 120),
+    legalRepresentative: {
+      name: String(raw.legalRepresentative?.name || '').trim().slice(0, 180),
+      cedula: String(raw.legalRepresentative?.cedula || '').trim().slice(0, 120)
+    },
     boardMembers: cleanRows(raw.boardMembers, item => ({
       name: String(item?.name || '').trim(),
       cedula: String(item?.cedula || '').trim(),
@@ -198,8 +208,9 @@ function sanitizeLegalData(raw = {}) {
       percentage: parsePanamaNumber(item?.percentage ?? item?.porcentaje) || 0
     })),
     interimBank: String(raw.interimBank || raw.bancoInterino || '').trim(),
-    trustApplies: !!raw.trustApplies,
-    trustName: raw.trustApplies ? String(raw.trustName || raw.fideicomiso || '').trim() : '',
+    guaranteeType,
+    trustApplies: guaranteeType === 'trust',
+    trustName: guaranteeType === 'trust' ? String(raw.trustName || raw.fideicomiso || '').trim() : '',
     assessment: Object.fromEntries(['landOwned','purchaseOptionOrPromise','titleVerified','relevantEncumbrances','zoningApproved','licensesRequested','licensesApproved','legalOpinionAttached'].map(key => [key, raw.assessment?.[key] == null ? null : raw.assessment[key] === true]))
   };
 }
@@ -208,7 +219,7 @@ function companyReference(company = {}) {
   return String(company?.companyId || company?._id || '').trim();
 }
 
-function findPromoterCompany(profile = {}, { companyId = '', name = '' } = {}) {
+function findPromoterCompany(profile = {}, { companyId = '', name = '', ruc = '' } = {}) {
   const companies = Array.isArray(profile?.companies) ? profile.companies : [];
   const wantedId = String(companyId || '').trim();
   if (wantedId) {
@@ -216,6 +227,11 @@ function findPromoterCompany(profile = {}, { companyId = '', name = '' } = {}) {
     if (byId) return byId;
   }
   const normalize = value => String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const wantedRuc = normalize(ruc).replace(/[^a-z0-9]/g, '');
+  if (wantedRuc) {
+    const byRuc = companies.find(company => normalize(company?.ruc).replace(/[^a-z0-9]/g, '') === wantedRuc);
+    if (byRuc) return byRuc;
+  }
   const wantedName = normalize(name);
   return wantedName ? companies.find(company => normalize(company?.name) === wantedName) || null : null;
 }
@@ -228,6 +244,15 @@ function registeredCompanyLegalData(legalData = {}, promoter = {}, company = {})
     promoterName: promoter?.name || promoter?.email || legalData.promoterName || '',
     promoterLegalName: String(company?.name || '').trim(),
     promoterRuc: String(company?.ruc || '').trim(),
+    legalRepresentative: {
+      name: String(company?.legalRepresentative?.name || '').trim(),
+      cedula: String(company?.legalRepresentative?.cedula || '').trim()
+    },
+    boardMembers: (Array.isArray(company?.boardMembers) ? company.boardMembers : []).map(item => ({
+      name: String(item?.name || '').trim(),
+      cedula: String(item?.cedula || '').trim(),
+      position: String(item?.position || '').trim()
+    })),
     shareholders: (Array.isArray(company?.shareholders) ? company.shareholders : []).map(item => ({
       name: String(item?.name || '').trim(),
       cedula: String(item?.cedula || '').trim(),
@@ -257,6 +282,21 @@ function assertCompleteShareholders(shareholders = [], { required = false } = {}
   }
 }
 
+function assertCompleteCompanyGovernance({ legalRepresentative = {}, boardMembers = [] } = {}, { requireRepresentative = true } = {}) {
+  if (requireRepresentative && (!String(legalRepresentative?.name || '').trim() || !String(legalRepresentative?.cedula || '').trim())) {
+    const err = new Error('El representante legal y su identificación son obligatorios.');
+    err.status = 400;
+    throw err;
+  }
+  if (!Array.isArray(boardMembers) || !boardMembers.length || boardMembers.some(item => (
+    !String(item?.name || '').trim() || !String(item?.cedula || '').trim() || !String(item?.position || '').trim()
+  ))) {
+    const err = new Error('La junta directiva debe incluir nombre, identificación y cargo de todos sus miembros.');
+    err.status = 400;
+    throw err;
+  }
+}
+
 async function hydrateRegisteredProjectLegalData(project, tenantKey) {
   if (!project?.legalData || project.legalData.promoterEntryMode !== 'registered') return project;
   const promoterId = project.assignedPromoters?.[0];
@@ -264,16 +304,35 @@ async function hydrateRegisteredProjectLegalData(project, tenantKey) {
   const promoter = await User.findOne({ _id: promoterId, tenantKey }).select('name email promoterProfile').lean();
   const company = findPromoterCompany(promoter?.promoterProfile, {
     companyId: project.legalData.promoterCompanyId,
-    name: project.legalData.promoterLegalName
+    name: project.legalData.promoterLegalName,
+    ruc: project.legalData.promoterRuc
   });
   if (company) project.legalData = registeredCompanyLegalData(project.legalData, promoter, company);
   return project;
 }
 
 function sanitizeTechnicalData(raw = {}) {
+  const enumValue = (value, allowed) => allowed.includes(String(value || '').trim()) ? String(value || '').trim() : '';
+  const hasTank = raw.waterTank?.hasTank === true ? true : (raw.waterTank?.hasTank === false ? false : null);
   return {
     phasesCount: Math.max(0, Math.round(parsePanamaNumber(raw.phasesCount ?? raw.cantidadFases) || 0)),
     totalUnits: Math.max(0, Math.round(parsePanamaNumber(raw.totalUnits ?? raw.cantidadTotalUnidades) || 0)),
+    parentParcelNumber: String(raw.parentParcelNumber || raw.fincaMadre || '').trim().slice(0, 160),
+    parentParcelLocationCode: String(raw.parentParcelLocationCode || raw.codigoUbicacionFincaMadre || '').trim().slice(0, 160),
+    parentParcelOwner: String(raw.parentParcelOwner || raw.propietarioFincaMadre || '').trim().slice(0, 240),
+    roadOwnership: enumValue(raw.roadOwnership, ['public', 'private', 'mixed']),
+    aqueductType: enumValue(raw.aqueductType, ['idaan_public', 'private', 'mixed']),
+    wastewaterType: enumValue(raw.wastewaterType, ['ptar', 'septic_tank', 'public_sewer']),
+    zoning: enumValue(raw.zoning, ['R1', 'R2', 'RE', 'C1', 'C2', 'RBS']),
+    waterTank: {
+      hasTank,
+      capacityLiters: hasTank === true ? Math.max(0, parsePanamaNumber(raw.waterTank?.capacityLiters) || 0) : 0
+    },
+    streets: (Array.isArray(raw.streets) ? raw.streets : []).slice(0, 250).map(item => ({
+      name: String(item?.name || '').trim().slice(0, 160),
+      ownership: enumValue(item?.ownership, ['public', 'private']),
+      phase: String(item?.phase || '').trim().slice(0, 120)
+    })).filter(item => item.name),
     notes: String(raw.notes || raw.observations || '').trim(),
     insurancePolicies: sanitizeInsurancePolicies(raw.insurancePolicies),
     assessment: Object.fromEntries(['conceptualProject','preliminaryDesign','approvedPlans','executiveProject','constructionBudget','contractorDefined','technicalOpinionAttached'].map(key => [key, raw.assessment?.[key] == null ? null : raw.assessment[key] === true]))
@@ -461,6 +520,7 @@ function sanitizeInitialUnits(raw = []) {
       const areaTotal = Math.max(0, parsePanamaNumber(item?.areaTotalConstruccion) || 0) || areaAbierta + areaCerrada;
       return {
         code,
+        etapa: String(item?.etapa || item?.phase || '').trim().slice(0, 120),
         manzana: String(item?.manzana || split.manzana || item?.modelo || 'Modelo').trim().slice(0, 80),
         lote: String(item?.lote || split.lote || '').trim().slice(0, 80),
         estado: normalizeUnitStatusKey(item?.estado),
@@ -492,7 +552,10 @@ function sanitizeInitialUnits(raw = []) {
 function sanitizeProjectLocation(raw = {}) {
   const loc = raw.location || raw.ubicacion || raw.projectLocation || {};
   if (typeof loc === 'string') {
-    return { location: loc.trim(), address: '', city: '', province: '', coordinates: { lat: null, lng: null } };
+    return {
+      location: loc.trim(), address: '', city: '', province: '', district: '', corregimiento: '',
+      googlePlaceId: '', coordinates: { lat: null, lng: null }
+    };
   }
   const coordinates = loc.coordinates || raw.coordinates || {};
   const lat = parsePanamaNumber(coordinates.lat ?? loc.lat);
@@ -500,17 +563,46 @@ function sanitizeProjectLocation(raw = {}) {
   const address = String(loc.address || raw.address || raw.direccion || '').trim();
   const city = String(loc.city || raw.city || raw.ciudad || '').trim();
   const province = String(loc.province || raw.province || raw.provincia || '').trim();
+  const district = String(loc.district || raw.district || raw.distrito || '').trim();
+  const corregimiento = String(loc.corregimiento || raw.corregimiento || '').trim();
+  const googlePlaceId = String(loc.googlePlaceId || loc.placeId || raw.googlePlaceId || raw.placeId || '').trim();
   const location = String(loc.text || loc.location || raw.location || raw.ubicacion || [address, city, province].filter(Boolean).join(', ')).trim();
   return {
     location,
     address,
     city,
     province,
+    district,
+    corregimiento,
+    googlePlaceId,
     coordinates: {
       lat: Number.isFinite(lat) ? lat : null,
       lng: Number.isFinite(lng) ? lng : null
     }
   };
+}
+
+function sanitizeParentParcelBoundary(raw) {
+  if (raw === null || raw === '' || raw === undefined) return null;
+  const source = raw?.type === 'Feature' ? raw.geometry : raw;
+  if (!source || source.type !== 'Polygon' || !Array.isArray(source.coordinates?.[0])) {
+    throw Object.assign(new Error('El perímetro de la finca madre debe ser un polígono válido'), { status: 400 });
+  }
+  const ring = source.coordinates[0].slice(0, 500).map(point => {
+    if (!Array.isArray(point) || point.length < 2) return null;
+    const lng = Number(point[0]);
+    const lat = Number(point[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return [lng, lat];
+  }).filter(Boolean);
+  const distinct = new Set(ring.map(([lng, lat]) => `${lng}:${lat}`));
+  if (distinct.size < 3) {
+    throw Object.assign(new Error('El perímetro de la finca madre necesita al menos tres puntos'), { status: 400 });
+  }
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  if (first[0] !== last[0] || first[1] !== last[1]) ring.push([...first]);
+  return { type: 'Polygon', coordinates: [ring] };
 }
 
 function sanitizeLineItems(items = []) {
@@ -927,6 +1019,7 @@ async function createInitialUnitsFromModels({ req, project, initialUnits = [] })
       docs.push({
         tenantKey: req.tenantKey,
         projectId: project._id,
+        etapa: unit.etapa || '',
         manzana,
         lote,
         modelo: unit.modelo || '',
@@ -1017,6 +1110,7 @@ async function createInitialUnitsFromModels({ req, project, initialUnits = [] })
     tenantKey: req.tenantKey,
     projectId: project._id,
     unitId: unit._id,
+    etapa: unit.etapa || '',
     manzana: unit.manzana,
     lote: unit.lote,
     ubicacion: unit.ubicacion || projectLocation,
@@ -1363,6 +1457,28 @@ function sanitizeProjectType(value) {
   return raw;
 }
 
+function sanitizeProjectOrigin(value) {
+  const raw = String(value || 'new').trim().toLowerCase();
+  const allowed = Project.PROJECT_ORIGINS || [];
+  if (!allowed.includes(raw)) {
+    const err = new Error(`Origen del proyecto inválido. Usa: ${allowed.join(', ')}`);
+    err.status = 400;
+    throw err;
+  }
+  return raw;
+}
+
+function sanitizePropertyRegime(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  const allowed = Project.PROPERTY_REGIMES || [];
+  if (!allowed.includes(raw)) {
+    const err = new Error(`Régimen de propiedad inválido. Usa: ${allowed.join(', ')}`);
+    err.status = 400;
+    throw err;
+  }
+  return raw;
+}
+
 function firstDefined(...values) {
   return values.find(v => v !== undefined);
 }
@@ -1640,9 +1756,16 @@ router.get('/portfolio', async (req, res) => {
         name: p.name,
         description: p.description,
         location: p.location || '',
+        province: p.province || '',
+        district: p.district || '',
+        corregimiento: p.corregimiento || '',
+        coordinates: p.coordinates || { lat: null, lng: null },
+        parentParcelBoundary: p.parentParcelBoundary || null,
         coverImage: p.coverImage || null,
         projectType: p.projectType || '',
         tipoProyecto: p.projectType || '',
+        projectOrigin: p.projectOrigin || 'new',
+        propertyRegime: p.propertyRegime || '',
         currency: p.currency || 'PAB',
         status: p.status,
         assignedPromoters: Array.isArray(p.assignedPromoters) ? p.assignedPromoters : [],
@@ -1660,6 +1783,26 @@ router.get('/portfolio', async (req, res) => {
   } catch (e) {
     console.error('[portfolio]', e);
     res.status(500).json({ error: e.message });
+  }
+});
+
+// La clave de navegador es pública por diseño. Debe estar restringida en
+// Google Cloud a los dominios de Bank73 y a Maps JavaScript/Places.
+router.get('/config/maps', (_req, res) => {
+  res.json({ googleMapsBrowserApiKey: String(process.env.GOOGLE_MAPS_BROWSER_API_KEY || '').trim() });
+});
+
+router.get('/catalogs/trusts', async (req, res) => {
+  try {
+    const query = buildProjectVisibilityQuery(req);
+    query['legalData.trustName'] = { $exists: true, $ne: '' };
+    const names = await Project.distinct('legalData.trustName', query);
+    res.json({
+      trusts: names.map(value => String(value || '').trim()).filter(Boolean)
+        .sort((a, b) => a.localeCompare(b, 'es'))
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 });
 
@@ -1781,8 +1924,11 @@ router.post('/', requireRole('admin','bank','promoter'), async (req, res) => {
     body.teamSuggestion = sanitizeTeamSuggestion(body.teamSuggestion || {});
     body.description = String(firstDefined(body.description, body.descripcion, body.desc) || '').trim();
     body.projectType = sanitizeProjectType(firstDefined(body.projectType, body.tipoProyecto));
+    body.projectOrigin = sanitizeProjectOrigin(body.projectOrigin);
+    body.propertyRegime = sanitizePropertyRegime(body.propertyRegime);
     body.currency = sanitizeProjectCurrency(body.currency);
     Object.assign(body, sanitizeProjectLocation(body));
+    body.parentParcelBoundary = sanitizeParentParcelBoundary(body.parentParcelBoundary);
     body.legalData = sanitizeLegalData({
       legalCompanyName: firstDefined(body.legalCompanyName, body.sociedad, body.companyName),
       ...(body.legalData || {})
@@ -1850,6 +1996,7 @@ router.post('/', requireRole('admin','bank','promoter'), async (req, res) => {
         return res.status(400).json({ error: 'La sociedad seleccionada no tiene RUC. Complétalo primero en el perfil del promotor.' });
       }
       assertCompleteShareholders(selectedCompany.shareholders || [], { required: true });
+      assertCompleteCompanyGovernance(selectedCompany);
       body.legalData = registeredCompanyLegalData(body.legalData, selectedPromoter, selectedCompany);
     } else {
       body.legalData.promoterEntryMode = 'manual';
@@ -1858,6 +2005,7 @@ router.post('/', requireRole('admin','bank','promoter'), async (req, res) => {
         return res.status(400).json({ error: 'En el modo manual debes indicar promotor, sociedad promotora y RUC.' });
       }
       assertCompleteShareholders(body.legalData.shareholders, { required: true });
+      assertCompleteCompanyGovernance(body.legalData, { requireRepresentative: false });
     }
 
     // Si envías más asignaciones en el body y existen esos campos en Project, las dejamos pasar:
@@ -2723,59 +2871,67 @@ router.put(
       req.body.address !== undefined ||
       req.body.city !== undefined ||
       req.body.province !== undefined ||
+      req.body.district !== undefined ||
+      req.body.corregimiento !== undefined ||
+      req.body.googlePlaceId !== undefined ||
+      req.body.placeId !== undefined ||
       req.body.coordinates !== undefined
     ) {
       Object.assign(payload, sanitizeProjectLocation(req.body));
     }
+    if (req.body.parentParcelBoundary !== undefined) {
+      payload.parentParcelBoundary = sanitizeParentParcelBoundary(req.body.parentParcelBoundary);
+    }
     if (req.body.legalData && typeof req.body.legalData === 'object') {
       const existingProject = await Project.findOne({ _id: id, tenantKey }).select('assignedPromoters legalData').lean();
       if (!existingProject) return res.status(404).json({ error: 'Proyecto no encontrado' });
-      const requestedLegalData = sanitizeLegalData(req.body.legalData);
-      const remainsRegistered = existingProject.legalData?.promoterEntryMode === 'registered' && req.body.legalData.promoterEntryMode !== 'manual';
-      if (remainsRegistered) {
+      const requestedLegalData = sanitizeLegalData({
+        ...(existingProject.legalData || {}),
+        ...req.body.legalData,
+        legalRepresentative: {
+          ...(existingProject.legalData?.legalRepresentative || {}),
+          ...(req.body.legalData?.legalRepresentative || {})
+        }
+      });
+      const wantsRegistered = requestedLegalData.promoterEntryMode === 'registered';
+      if (wantsRegistered) {
         const promoterId = existingProject.assignedPromoters?.[0];
         const promoter = promoterId
           ? await User.findOne({ _id: promoterId, tenantKey }).select('name email promoterProfile')
           : null;
         const company = findPromoterCompany(promoter?.promoterProfile, {
-          companyId: existingProject.legalData?.promoterCompanyId,
-          name: existingProject.legalData?.promoterLegalName
+          companyId: requestedLegalData.promoterCompanyId || existingProject.legalData?.promoterCompanyId,
+          name: requestedLegalData.promoterLegalName || existingProject.legalData?.promoterLegalName,
+          ruc: requestedLegalData.promoterRuc || existingProject.legalData?.promoterRuc
         });
         if (!promoter || !company) {
           return res.status(400).json({ error: 'No se pudo localizar la sociedad vinculada al proyecto.' });
         }
-        assertCompleteShareholders(requestedLegalData.shareholders, { required: true });
-        (promoter.promoterProfile?.companies || []).forEach(item => {
-          item.companyId = companyReference(item) || new mongoose.Types.ObjectId().toString();
-        });
-        if (requestedLegalData.promoterName) promoter.name = requestedLegalData.promoterName;
-        company.name = requestedLegalData.promoterLegalName;
-        company.ruc = requestedLegalData.promoterRuc;
-        company.shareholders = requestedLegalData.shareholders;
+        assertCompleteShareholders(company.shareholders, { required: true });
+        assertCompleteCompanyGovernance(company);
         if (!company.name || !company.ruc) {
           return res.status(400).json({ error: 'La sociedad y su RUC son obligatorios.' });
         }
-        const primaryCompany = promoter.promoterProfile?.companies?.find(item => item?.isPrimary) || promoter.promoterProfile?.companies?.[0];
-        if (primaryCompany && String(primaryCompany._id) === String(company._id)) {
-          promoter.promoterProfile.companyName = company.name;
-        }
-        await promoter.save();
-        await syncPromoterCompaniesToProjects(promoter);
         payload.legalData = registeredCompanyLegalData(requestedLegalData, promoter, company);
       } else {
         if (!requestedLegalData.promoterName || !requestedLegalData.promoterLegalName || !requestedLegalData.promoterRuc) {
           return res.status(400).json({ error: 'Promotor, sociedad promotora y RUC son obligatorios.' });
         }
         assertCompleteShareholders(requestedLegalData.shareholders, { required: true });
+        assertCompleteCompanyGovernance(requestedLegalData, { requireRepresentative: false });
         payload.legalData = requestedLegalData;
       }
     }
     if (req.body.technicalData && typeof req.body.technicalData === 'object') {
-      payload.technicalData = sanitizeTechnicalData(req.body.technicalData);
-      if (!Array.isArray(req.body.technicalData.insurancePolicies)) {
-        const existingTechnical = await Project.findOne({ _id: id, tenantKey }).select('technicalData.insurancePolicies').lean();
-        payload.technicalData.insurancePolicies = existingTechnical?.technicalData?.insurancePolicies || [];
-      }
+      const existingProject = await Project.findOne({ _id: id, tenantKey }).select('technicalData').lean();
+      const existingTechnical = existingProject?.technicalData || {};
+      payload.technicalData = sanitizeTechnicalData({
+        ...existingTechnical,
+        ...req.body.technicalData,
+        waterTank: { ...(existingTechnical.waterTank || {}), ...(req.body.technicalData.waterTank || {}) },
+        streets: Array.isArray(req.body.technicalData.streets) ? req.body.technicalData.streets : (existingTechnical.streets || []),
+        insurancePolicies: Array.isArray(req.body.technicalData.insurancePolicies) ? req.body.technicalData.insurancePolicies : (existingTechnical.insurancePolicies || [])
+      });
       assertInsurancePolicies(payload.technicalData.insurancePolicies);
       if (payload.technicalData.totalUnits) payload.unitsTotal = payload.technicalData.totalUnits;
     }
@@ -2830,6 +2986,12 @@ router.put(
       if (typeof req.body.description === 'string') payload.description = req.body.description.trim();
       if (firstDefined(req.body.projectType, req.body.tipoProyecto) !== undefined) {
         payload.projectType = sanitizeProjectType(firstDefined(req.body.projectType, req.body.tipoProyecto));
+      }
+      if (req.body.projectOrigin !== undefined) {
+        payload.projectOrigin = sanitizeProjectOrigin(req.body.projectOrigin);
+      }
+      if (req.body.propertyRegime !== undefined) {
+        payload.propertyRegime = sanitizePropertyRegime(req.body.propertyRegime);
       }
       if (req.body.currency !== undefined) {
         payload.currency = sanitizeProjectCurrency(req.body.currency);
@@ -4449,13 +4611,13 @@ router.get('/:id/summary', requireProjectAccess(), async (req, res) => {
       ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
       : 0;
 
-    // "Valor total" usa exclusivamente el precio de venta del Dato Único.
-    // Debe coincidir con el total mostrado en la pestaña Comercial.
-    const inventoryValue = reportingUnits
-      .reduce((acc, u) => {
-        const venta = ventas.find(item => String(item.unitId) === String(u._id));
-        return acc + toNum(venta?.precioVenta);
-      }, 0);
+    // Las unidades sin precio se estiman con la media de las unidades que sí
+    // tienen precio. El desglose permite distinguir datos reales y estimados.
+    const inventoryEstimate = estimateProjectSales(project, reportingUnits.map(u => {
+      const venta = ventas.find(item => String(item.unitId) === String(u._id));
+      return { precioVenta: toNum(venta?.precioVenta) };
+    }));
+    const inventoryValue = inventoryEstimate.totalValue;
 
     const soldValue = soldVentas.reduce((sum, venta) => (
       sum + toNum(getEffectivePrice(venta, venta.__unit))
@@ -4486,6 +4648,9 @@ router.get('/:id/summary', requireProjectAccess(), async (req, res) => {
       absorption3m,
       avgTicket,
       inventoryValue,
+      inventoryKnownValue: inventoryEstimate.knownValue,
+      inventoryAverageKnownPrice: inventoryEstimate.averagePrice,
+      inventoryEstimatedUnitCount: inventoryEstimate.estimatedUnitCount,
       soldValue,
       soldValuePct,
       loan: {

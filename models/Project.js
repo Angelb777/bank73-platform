@@ -5,14 +5,30 @@ const { Schema } = mongoose;
 const PUBLISH_STATUSES = ['draft', 'pending', 'approved', 'rejected'];
 const PROJECT_CURRENCIES = ['PAB', 'USD', 'EUR'];
 const PROJECT_TYPES = [
-  'Residencial vertical PH',
-  'Residencial horizontal',
+  'Residencial unifamiliar',
+  'Viviendas adosadas (dúplex)',
+  'Edificio de apartamentos',
   'Comercial',
   'Mixto',
+  // Valores legacy: se conservan para no invalidar proyectos existentes.
+  'Residencial vertical PH',
+  'Residencial horizontal',
   'Lotes unifamiliares',
   'Lotes, adosados y dúplex PH',
   'Otro'
 ];
+const PROJECT_ORIGINS = ['new', 'repossessed'];
+const PROPERTY_REGIMES = [
+  '',
+  'horizontal_property',
+  'individual_without_association',
+  'individual_with_residents_association',
+  // Valores transitorios/legacy creados antes de separar régimen y estado PH.
+  'horizontal_property_in_process',
+  'not_horizontal_property',
+  'undetermined'
+];
+const GUARANTEE_TYPES = ['', 'trust', 'mortgage', 'antichresis'];
 
 const projectSchema = new Schema({
   tenantKey: { type: String, index: true },
@@ -23,11 +39,20 @@ const projectSchema = new Schema({
   address: { type: String, trim: true, default: '' },
   city: { type: String, trim: true, default: '' },
   province: { type: String, trim: true, default: '' },
+  district: { type: String, trim: true, default: '' },
+  corregimiento: { type: String, trim: true, default: '' },
+  googlePlaceId: { type: String, trim: true, default: '' },
   coordinates: {
     lat: { type: Number, default: null },
     lng: { type: Number, default: null }
   },
+  parentParcelBoundary: {
+    type: { type: String, enum: ['Polygon'], default: undefined },
+    coordinates: { type: [[[Number]]], default: undefined }
+  },
   projectType: { type: String, enum: ['', ...PROJECT_TYPES], default: '' },
+  projectOrigin: { type: String, enum: PROJECT_ORIGINS, default: 'new' },
+  propertyRegime: { type: String, enum: PROPERTY_REGIMES, default: '' },
   currency: { type: String, enum: PROJECT_CURRENCIES, default: 'PAB' },
 
   coverImage: {
@@ -137,6 +162,10 @@ const projectSchema = new Schema({
     promoterName: { type: String, trim: true, default: '' },
     promoterLegalName: { type: String, trim: true, default: '' },
     promoterRuc: { type: String, trim: true, default: '' },
+    legalRepresentative: {
+      name: { type: String, trim: true, default: '' },
+      cedula: { type: String, trim: true, default: '' }
+    },
     boardMembers: {
       type: [{
         name: { type: String, trim: true, default: '' },
@@ -154,6 +183,7 @@ const projectSchema = new Schema({
       default: []
     },
     interimBank: { type: String, trim: true, default: '' },
+    guaranteeType: { type: String, enum: GUARANTEE_TYPES, default: '' },
     trustApplies: { type: Boolean, default: false },
     trustName: { type: String, trim: true, default: '' },
     assessment: {
@@ -171,6 +201,25 @@ const projectSchema = new Schema({
   technicalData: {
     phasesCount: { type: Number, default: 0 },
     totalUnits: { type: Number, default: 0 },
+    parentParcelNumber: { type: String, trim: true, default: '' },
+    parentParcelLocationCode: { type: String, trim: true, default: '' },
+    parentParcelOwner: { type: String, trim: true, default: '' },
+    roadOwnership: { type: String, enum: ['', 'public', 'private', 'mixed'], default: '' },
+    aqueductType: { type: String, enum: ['', 'idaan_public', 'private', 'mixed'], default: '' },
+    wastewaterType: { type: String, enum: ['', 'ptar', 'septic_tank', 'public_sewer'], default: '' },
+    zoning: { type: String, enum: ['', 'R1', 'R2', 'RE', 'C1', 'C2', 'RBS'], default: '' },
+    waterTank: {
+      hasTank: { type: Boolean, default: null },
+      capacityLiters: { type: Number, min: 0, default: 0 }
+    },
+    streets: {
+      type: [{
+        name: { type: String, trim: true, default: '' },
+        ownership: { type: String, enum: ['', 'public', 'private'], default: '' },
+        phase: { type: String, trim: true, default: '' }
+      }],
+      default: []
+    },
     notes: { type: String, trim: true, default: '' },
     insurancePolicies: {
       type: [{
@@ -436,4 +485,7 @@ const projectSchema = new Schema({
 module.exports = mongoose.model('Project', projectSchema);
 module.exports.PUBLISH_STATUSES = PUBLISH_STATUSES;
 module.exports.PROJECT_TYPES = PROJECT_TYPES;
+module.exports.PROJECT_ORIGINS = PROJECT_ORIGINS;
+module.exports.PROPERTY_REGIMES = PROPERTY_REGIMES;
+module.exports.GUARANTEE_TYPES = GUARANTEE_TYPES;
 module.exports.PROJECT_CURRENCIES = PROJECT_CURRENCIES;

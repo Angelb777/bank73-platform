@@ -519,6 +519,35 @@
     .create-step.active { display:block; }
     .create-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
     .create-grid label, .create-repeat-row label { display:flex; flex-direction:column; gap:5px; font-size:13px; color:#334155; }
+    .create-grid [hidden] { display:none !important; }
+    .create-company-derived { margin-top:18px; padding:16px; border:1px solid #dbe5f1; border-radius:14px; background:#f8fafc; }
+    .create-company-derived h4 { margin:0 0 12px; }
+    .create-company-derived .create-grid > div { display:flex; flex-direction:column; gap:4px; }
+    .create-company-derived strong { color:#172033; font-size:14px; overflow-wrap:anywhere; }
+    .create-company-derived p { margin:12px 0 0; }
+    .create-general-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .create-general-grid label { display:flex; flex-direction:column; gap:6px; color:#334155; font-size:13px; font-weight:700; }
+    .create-general-grid .wide { grid-column:1/-1; }
+    .create-location-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+    .create-location-map { grid-column:1/-1; min-height:270px; border:1px solid #cbd5e1; border-radius:14px; background:#eef2f7; overflow:hidden; position:relative; }
+    .create-location-map.is-unavailable { display:grid; place-items:center; min-height:110px; padding:20px; color:#64748b; text-align:center; }
+    .create-place-autocomplete { width:100%; min-width:0; }
+    .create-place-autocomplete gmp-place-autocomplete { display:block; width:100%; color-scheme:light; }
+    .create-location-help { grid-column:1/-1; margin:0; color:#64748b; font-size:12px; line-height:1.45; }
+    .create-location-help.is-error { color:#b45309; }
+    .create-parcel-tools { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:11px 12px; border:1px solid #dbeafe; border-radius:12px; background:#f8fbff; }
+    .create-parcel-tools .btn { min-height:36px; padding:8px 12px; }
+    .create-parcel-tools .is-active { border-color:#2563eb; background:#2563eb; color:#fff; }
+    .create-parcel-status { flex:1 1 240px; color:#475569; font-size:12px; line-height:1.4; }
+    .create-technical-register { margin-top:16px; padding:14px; border:1px solid #dbeafe; border-radius:14px; background:#f8fbff; }
+    .create-technical-register-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+    .create-technical-register-head h4 { margin:0; color:#1e3a8a; }
+    .create-street-row, .create-lot-row { display:grid; gap:8px; align-items:end; margin-top:8px; padding:10px; border:1px solid #dbe2ea; border-radius:11px; background:#fff; }
+    .create-street-row { grid-template-columns:minmax(180px,1.3fr) minmax(150px,.8fr) minmax(150px,.8fr) auto; }
+    .create-lot-row { grid-template-columns:minmax(150px,1fr) minmax(115px,.55fr) minmax(160px,1fr) minmax(140px,.8fr) auto; }
+    .create-street-row label, .create-lot-row label { display:grid; gap:5px; color:#334155; font-size:12px; font-weight:700; }
+    @media (max-width:840px) { .create-street-row, .create-lot-row { grid-template-columns:1fr 1fr; } }
+    @media (max-width:560px) { .create-street-row, .create-lot-row { grid-template-columns:1fr; } }
     .profile-button {
       width:40px !important;
       min-width:40px !important;
@@ -571,6 +600,8 @@
     .profile-companies-list { display:grid; gap:12px; }
     .profile-company-row { display:block; padding:16px; border:1px solid #dbe3ee; border-radius:14px; background:#f8fafc; }
     .profile-company-fields { display:grid; grid-template-columns:minmax(240px,1fr) 180px minmax(210px,.8fr) 170px 44px; gap:14px; align-items:end; }
+    .profile-company-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px; padding:14px; border:1px solid #dbe3ee; border-radius:12px; background:#fff; }
+    .profile-company-details-title { grid-column:1/-1; color:#0f172a; font-size:14px; font-weight:850; }
     .profile-company-shareholders { margin-top:14px; padding:14px; border:1px solid #dbe3ee; border-radius:12px; background:#fff; }
     .profile-company-shareholders-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:9px; color:#0f172a !important; }
     .profile-company-shareholders-head strong { color:#0f172a !important; font-size:14px; font-weight:850; }
@@ -587,6 +618,7 @@
     }
     .profile-company-shareholders-head [data-add-company-shareholder]:hover { border-color:#1d4ed8 !important; background:#1d4ed8 !important; }
     .profile-shareholder-row { display:grid; grid-template-columns:1fr 1fr 140px 44px; gap:9px; align-items:end; margin-top:8px; }
+    .profile-board-row { display:grid; grid-template-columns:1fr 1fr 1fr 44px; gap:9px; align-items:end; margin-top:8px; }
     .profile-company-primary { min-height:42px; display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid #cbd5e1; border-radius:12px; background:#fff; color:#475569; font-weight:750; cursor:pointer; }
     .profile-company-primary:has(input:checked) { border-color:#2563eb; background:#eff6ff; color:#1d4ed8; }
     .profile-company-primary input { width:17px !important; min-height:17px !important; margin:0; accent-color:#2563eb; }
@@ -621,8 +653,9 @@
       .profile-modal.modal.create-modal { width:calc(100vw - 20px); height:calc(100vh - 20px); max-height:calc(100vh - 20px); }
       .profile-modal .create-modal-body { padding:24px 18px 18px; }
       .profile-fields { grid-template-columns:1fr; }
-      .profile-company-fields, .profile-shareholder-row { grid-template-columns:1fr 1fr; }
+      .profile-company-fields, .profile-company-details, .profile-shareholder-row, .profile-board-row { grid-template-columns:1fr 1fr; }
       .profile-team-grid { grid-template-columns:1fr 1fr; }
+      .create-location-grid { grid-template-columns:1fr; }
     }
     .create-progress-list { display:grid; gap:10px; margin-top:10px; }
     .create-progress-group { border:1px solid #dbe2ea; border-radius:12px; background:#fff; overflow:hidden; }
@@ -1222,6 +1255,8 @@
     body.light-theme .funding-opportunity-metric,body.light-theme .funding-opportunity-coverage { background:#f8fafc; }
     @media (max-width: 840px) {
       .create-grid, .create-repeat-row, .create-model-row { grid-template-columns:1fr; }
+      .create-general-grid { grid-template-columns:1fr; }
+      .create-general-grid .wide, .create-location-map, .create-location-help { grid-column:auto; }
       .create-precedent-grid { grid-template-columns:1fr; }
       .modal.create-modal { width:calc(100vw - 24px); }
       .create-steps { justify-content:center; }
@@ -1280,6 +1315,59 @@
         width:var(--portfolio-appbar-control-height) !important;
         min-width:var(--portfolio-appbar-control-height) !important;
       }
+    }
+
+    .portfolio-card-edit {
+      min-width:0;
+      padding:8px 13px;
+      background:transparent;
+      border:1px solid rgba(148,163,184,.38);
+      color:inherit;
+    }
+    .portfolio-card-edit:hover { border-color:#3b82f6; color:#60a5fa; }
+    .portfolio-project-editor {
+      width:min(1080px,calc(100vw - 32px));
+      max-height:calc(100vh - 32px);
+      padding:0;
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+    }
+    .portfolio-project-editor .project-editor-header,
+    .portfolio-project-editor .project-editor-footer {
+      flex:0 0 auto;
+      padding:18px 22px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      border-color:rgba(148,163,184,.22);
+    }
+    .portfolio-project-editor .project-editor-header { border-bottom:1px solid; }
+    .portfolio-project-editor .project-editor-footer { border-top:1px solid; justify-content:flex-end; }
+    .portfolio-project-editor .project-editor-body { overflow:auto; padding:22px; }
+    .project-editor-section { border:1px solid rgba(148,163,184,.22); border-radius:14px; padding:16px; margin-bottom:16px; }
+    .project-editor-section h4 { margin:0 0 14px; }
+    .project-editor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .project-editor-grid .wide { grid-column:1/-1; }
+    .project-editor-grid label { display:flex; flex-direction:column; gap:6px; font-size:13px; }
+    .project-editor-grid input,.project-editor-grid select,.project-editor-grid textarea {
+      width:100%; box-sizing:border-box; border:1px solid rgba(148,163,184,.38); border-radius:10px; padding:11px 12px;
+      background:var(--surface,#0f1f2e); color:inherit;
+    }
+    .project-editor-map { grid-column:1/-1; height:310px; border-radius:12px; overflow:hidden; background:#dbeafe; color:#1e293b; }
+    .project-editor-map-tools { grid-column:1/-1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .project-editor-company-summary { grid-column:1/-1; padding:13px; border-radius:10px; background:rgba(59,130,246,.08); }
+    .project-editor-company-summary dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 18px; margin:0; }
+    .project-editor-company-summary dt { color:#94a3b8; font-size:12px; }
+    .project-editor-company-summary dd { margin:2px 0 0; }
+    .project-editor-list { margin:8px 0 0; padding-left:20px; }
+    @media (max-width:720px) {
+      .portfolio-project-editor { width:calc(100vw - 12px); max-height:calc(100vh - 12px); }
+      .project-editor-grid { grid-template-columns:1fr; }
+      .project-editor-grid .wide,.project-editor-map,.project-editor-map-tools,.project-editor-company-summary { grid-column:1; }
+      .project-editor-company-summary dl { grid-template-columns:1fr; }
+      .portfolio-project-editor .project-editor-body { padding:14px; }
     }
   </style>
   <link href="/css/brands.css?v=2" rel="stylesheet" />
@@ -1361,6 +1449,15 @@
           </label>
 
           <label>
+            Origen del activo
+            <select id="filterProjectOrigin">
+              <option value="">Todos</option>
+              <option value="new">Proyectos nuevos</option>
+              <option value="repossessed">Activos reposeídos</option>
+            </select>
+          </label>
+
+          <label>
             Ordenar por
             <select id="filterSort">
               <option value="updatedAt_desc">Última edición</option>
@@ -1417,8 +1514,8 @@
           <label>Proyectos activos<input id="pp-activeProjects" type="number" min="0" step="1"></label>
           <label>Unidades desarrolladas<input id="pp-developedUnits" type="number" min="0" step="1" placeholder="Ej: 120 viviendas/locales"></label>
           <label>Países de operación<input id="pp-countries" type="text" placeholder="Panamá, Colombia..."></label>
-          <label>Volumen total desarrollado (B/.)<input id="pp-developedVolume" type="text" inputmode="decimal" placeholder="Ej: 25,000,000.00" title="Importe económico total desarrollado durante la trayectoria de la promotora"></label>
-          <label>Ticket medio de proyecto (B/.)<input id="pp-averageProjectTicket" type="text" inputmode="decimal" placeholder="Ej: 4,500,000.00"></label>
+          <label>Volumen total de ventas (B/.)<input id="pp-developedVolume" type="text" inputmode="decimal" placeholder="Ej: 25,000,000.00" title="Importe total de ventas acumulado durante la trayectoria de la promotora"></label>
+          <label>Precio promedio de venta (B/.)<input id="pp-averageProjectTicket" type="text" inputmode="decimal" placeholder="Se calcula automáticamente" readonly title="Volumen total de ventas dividido entre las unidades desarrolladas"></label>
           </div>
         </section>
         <section class="profile-section">
@@ -1509,26 +1606,48 @@
       <section class="create-step active" data-create-panel="general">
       <div class="create-step-card">
       <div class="create-section-title">Datos generales <span class="create-section-kicker">Identificacion del proyecto</span></div>
-      <div class="row" style="justify-content:flex-start; gap:12px; flex-wrap: wrap;">
-        <input id="pName" type="text" placeholder="Nombre del proyecto" style="flex: 1 1 240px;" />
-        <select id="pStatus" style="flex:0 0 180px;">
+      <div class="create-general-grid">
+        <label>Nombre del proyecto<input id="pName" type="text" placeholder="Nombre del proyecto" /></label>
+        <label>Estado del proyecto<select id="pStatus">
           <option value="EN_CURSO">EN_CURSO</option>
           <option value="PAUSADO">PAUSADO</option>
           <option value="FINALIZADO">FINALIZADO</option>
-        </select>
-        <select id="pProjectType" style="flex:1 1 240px;">
-          <option value="">Tipo de proyecto: No definido</option>
-          <option value="Residencial vertical PH">Residencial vertical PH</option>
-          <option value="Residencial horizontal">Residencial horizontal</option>
+        </select></label>
+        <label>Tipo de proyecto<select id="pProjectType">
+          <option value="">No definido</option>
+          <option value="Residencial unifamiliar">Residencial unifamiliar</option>
+          <option value="Viviendas adosadas (dúplex)">Viviendas adosadas (dúplex)</option>
+          <option value="Edificio de apartamentos">Edificio de apartamentos</option>
           <option value="Comercial">Comercial</option>
           <option value="Mixto">Mixto</option>
-          <option value="Lotes unifamiliares">Lotes unifamiliares</option>
-          <option value="Lotes, adosados y dúplex PH">Lotes, adosados y dúplex PH</option>
-          <option value="Otro">Otro</option>
-        </select>
-        <input id="pLocation" type="text" placeholder="Ubicacion / direccion del proyecto" style="flex:1 1 320px;" />
-        <textarea id="pDesc" rows="3" placeholder="Descripción" style="width:100%;"></textarea>
-        <label style="flex:1 1 280px;">Imagen de portada<input id="pCoverImage" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        </select></label>
+        <label>Origen del activo<select id="pProjectOrigin">
+          <option value="new">Proyecto nuevo</option>
+          <option value="repossessed">Activo reposeído</option>
+        </select></label>
+        <label class="wide">Descripción<textarea id="pDesc" rows="3" placeholder="Descripción"></textarea></label>
+        <div class="create-location-grid wide">
+          <label style="grid-column:1/-1;">Dirección completa
+            <div id="pLocationAutocompleteHost" class="create-place-autocomplete"></div>
+            <input id="pLocation" type="text" placeholder="Busca una dirección o selecciónala en el mapa" autocomplete="off" />
+          </label>
+          <label>Provincia<input id="pLocationProvince" type="text" placeholder="Provincia" /></label>
+          <label>Distrito<input id="pLocationDistrict" type="text" placeholder="Distrito" /></label>
+          <label>Corregimiento<input id="pLocationCorregimiento" type="text" placeholder="Corregimiento" /></label>
+          <input id="pLocationLat" type="hidden" />
+          <input id="pLocationLng" type="hidden" />
+          <input id="pLocationCity" type="hidden" />
+          <input id="pLocationPlaceId" type="hidden" />
+          <div id="pLocationMap" class="create-location-map is-unavailable" role="region" aria-label="Mapa de ubicación del proyecto">Cargando Google Maps…</div>
+          <p id="pLocationMapHelp" class="create-location-help">Selecciona una dirección y ajusta el marcador si necesitas precisar la ubicación.</p>
+          <div class="create-parcel-tools">
+            <button id="pDrawParcelBoundary" class="btn ghost" type="button">Dibujar finca madre</button>
+            <button id="pFinishParcelBoundary" class="btn" type="button" disabled>Finalizar perímetro</button>
+            <button id="pClearParcelBoundary" class="btn" type="button" disabled>Eliminar perímetro</button>
+            <span id="pParcelBoundaryStatus" class="create-parcel-status">Opcional: delimita la finca madre pulsando sus vértices sobre el mapa.</span>
+          </div>
+        </div>
+        <label class="wide">Imagen de portada<input id="pCoverImage" type="file" accept="image/jpeg,image/png,image/webp"></label>
         <label id="createFundingChoice" hidden style="display:none;flex:1 1 280px;">¿Este proyecto busca financiación?
           <select id="pSeeksFinancing"><option value="false">No</option><option value="true">Sí</option></select>
         </label>
@@ -1541,25 +1660,44 @@
       </section>
       <section class="create-step" data-create-panel="legal">
         <div class="create-step-card">
-        <div class="create-section-title">Datos legales <span class="create-section-kicker">Sociedad, directores, accionistas y fideicomiso</span></div>
+        <div class="create-section-title">Datos legales <span class="create-section-kicker">Sociedad, régimen, garantías y órganos de administración</span></div>
         <div class="create-grid">
           <label>Promotor<select id="ld-promoterProfileSelect"><option value="">Seleccionar promotor</option></select></label>
           <label id="ld-manualPromoterNameLabel" hidden>Nombre del promotor<input id="ld-manualPromoterName" type="text" placeholder="Nombre o razón del promotor"></label>
           <label id="ld-promoterCompanySelectLabel">Sociedad promotora<select id="ld-promoterCompanySelect"><option value="">Selecciona primero un promotor</option></select></label>
           <label id="ld-manualCompanyNameLabel" hidden>Sociedad promotora<input id="ld-promoterLegalName" type="text" placeholder="Razón social"></label>
           <label id="ld-promoterRucLabel">RUC de la sociedad<input id="ld-promoterRuc" type="text" placeholder="RUC"></label>
-          <label>Fideicomiso
-            <select id="ld-trustApplies">
-              <option value="false">No aplica</option>
-              <option value="true">Aplica</option>
+          <label>Régimen legal
+            <select id="pPropertyRegime">
+              <option value="">No definido</option>
+              <option value="horizontal_property">Propiedad Horizontal (PH)</option>
+              <option value="individual_without_association">Finca individual sin Asociación</option>
+              <option value="individual_with_residents_association">Finca individual con Asociación de Residentes</option>
+              <option value="undetermined">Pendiente de definir</option>
             </select>
           </label>
-          <label id="ld-trustNameLabel" class="conditional-field" hidden>Nombre del fideicomiso<input id="ld-trustName" type="text"></label>
+          <label>Tipo de garantía
+            <select id="ld-guaranteeType">
+              <option value="">No definida / No aplica</option>
+              <option value="trust">Fideicomiso</option>
+              <option value="mortgage">Hipoteca</option>
+              <option value="antichresis">Anticresis</option>
+            </select>
+          </label>
+          <label id="ld-trustNameLabel" class="conditional-field" hidden>Fideicomiso<input id="ld-trustName" type="text" list="ld-trustOptions" placeholder="Selecciona o escribe un fideicomiso"><datalist id="ld-trustOptions"></datalist></label>
+        </div>
+        <div id="createLegalRepresentativeSummary" class="create-company-derived" hidden>
+          <h4>Representante legal de la sociedad</h4>
+          <div class="create-grid">
+            <div><span class="small muted">Nombre completo</span><strong id="ld-legalRepresentativeNameDisplay">—</strong></div>
+            <div><span class="small muted">Cédula o pasaporte</span><strong id="ld-legalRepresentativeCedulaDisplay">—</strong></div>
+          </div>
+          <p class="small muted">Este dato procede del perfil del promotor. Para modificarlo, edita la sociedad correspondiente en Mi cuenta.</p>
         </div>
         <h4>Junta directiva</h4>
         <div id="createBoardMembers"></div>
         <button id="addCreateBoardMember" class="btn ghost" type="button">+ Anadir directivo</button>
-        <div id="createRegisteredCompanyNotice" class="small muted" hidden>RUC y accionistas proceden del perfil del promotor y no se pueden modificar durante la creación del proyecto.</div>
+        <div id="createRegisteredCompanyNotice" class="small muted" hidden>El representante legal, el RUC, la junta directiva y los accionistas proceden del perfil del promotor y no se pueden modificar durante la creación del proyecto.</div>
         <h4>Accionistas</h4>
         <div id="createShareholders"></div>
         <button id="addCreateShareholder" class="btn ghost" type="button">+ Anadir accionista</button>
@@ -1585,9 +1723,28 @@
           <button id="downloadCreateDatoUnicoTemplate" class="btn ghost" type="button" disabled>Descargar plantilla</button>
         </div>
         <div class="create-grid">
+          <label>Finca madre<input id="td-parentParcelNumber" type="text" placeholder="Número de finca"></label>
+          <label>Código de ubicación de la finca madre<input id="td-parentParcelLocationCode" type="text"></label>
+          <label style="grid-column:1/-1">Propietario de la finca madre<input id="td-parentParcelOwner" type="text"></label>
+          <label>Titularidad general de las calles<select id="td-roadOwnership"><option value="">No definido</option><option value="public">Públicas</option><option value="private">Privadas</option><option value="mixed">Públicas y privadas</option></select></label>
+          <label>Acueducto<select id="td-aqueductType"><option value="">No definido</option><option value="idaan_public">Conexión pública con IDAAN</option><option value="private">Acueducto privado</option><option value="mixed">Sistema mixto</option></select></label>
+          <label>Gestión de aguas residuales<select id="td-wastewaterType"><option value="">No definido</option><option value="ptar">PTAR</option><option value="septic_tank">Tanque séptico</option><option value="public_sewer">Alcantarillado sanitario público</option></select></label>
+          <label>Zonificación<select id="td-zoning"><option value="">No definida</option><option value="R1">R1</option><option value="R2">R2</option><option value="RE">RE</option><option value="C1">C1</option><option value="C2">C2</option><option value="RBS">RBS</option></select></label>
+          <label>Tanque de agua<select id="td-waterTankHas"><option value="">No definido</option><option value="true">Sí</option><option value="false">No</option></select></label>
+          <label id="td-waterTankCapacityLabel" hidden>Capacidad del tanque (litros)<input id="td-waterTankCapacity" type="number" min="0" step="1"></label>
           <label>Cantidad de fases o etapas<input id="td-phasesCount" type="number" min="0" step="1"></label>
           <label>Cantidad total de unidades<input id="td-totalUnits" type="number" min="0" step="1"></label>
           <label style="grid-column:1/-1">Observaciones tecnicas<textarea id="td-notes" rows="3"></textarea></label>
+        </div>
+        <div class="create-technical-register">
+          <div class="create-technical-register-head"><h4>Calles del proyecto</h4><button id="addCreateStreet" class="btn ghost" type="button">+ Añadir calle</button></div>
+          <p class="small muted">La cantidad se calcula automáticamente a partir de las calles registradas.</p>
+          <div id="createStreets"></div>
+        </div>
+        <div class="create-technical-register">
+          <div class="create-technical-register-head"><h4>Lotes resultantes</h4><button id="addCreateLot" class="btn ghost" type="button">+ Añadir lote</button></div>
+          <p class="small muted">Estos lotes se reutilizarán como inventario inicial de Comercial. Pueden registrarse sin modelo ni vivienda definida.</p>
+          <div id="createLots"></div>
         </div>
         <div id="createUnitsReconciliation" class="create-units-reconciliation is-match" aria-live="polite">
           <div><span>Total indicado</span><strong data-units-total>0</strong></div>
@@ -1818,7 +1975,7 @@
   <script src="/js/theme-toggle.js"></script>
   <script src="/js/legal.js?v=7"></script>
   <script src="/js/account.js?v=1"></script>
-  <script src="/js/portfolio.js?v=legal-gate-v1"></script>
+  <script src="/js/portfolio.js?v=maps-modern-v1"></script>
   <script src="/js/crm.js?v=2"></script>
 </body>
 </html>
