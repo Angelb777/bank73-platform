@@ -3669,7 +3669,16 @@ body.light-theme #cards .card.status-FINALIZADO .badge {
   margin: 0;
 }
 
+#cards .portfolio-card-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 #cards .portfolio-project-card .portfolio-card-title {
+  min-width: 0;
+  flex: 1 1 auto;
   height: 2.45em;
   margin: 0 0 10px;
   display: -webkit-box;

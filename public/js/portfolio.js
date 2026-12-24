@@ -48,6 +48,7 @@
 
   // ✅ Solo admin, bank y promoter pueden crear
   const CAN_CREATE = role === 'admin' || role === 'bank' || role === 'promoter';
+  const CAN_EDIT_PORTFOLIO_PROJECT = role === 'admin' || role === 'promoter';
   let promoterProfileState = null;
 
   // Roles
@@ -512,7 +513,13 @@
         </div>
         <div class="portfolio-card-body">
           <div class="portfolio-card-head">
-            <h3 class="portfolio-card-title">${escapeHtml(p.name)}</h3>
+            <div class="portfolio-card-title-row">
+              <h3 class="portfolio-card-title">${escapeHtml(p.name)}</h3>
+              ${CAN_EDIT_PORTFOLIO_PROJECT ? `<button class="portfolio-card-edit" type="button" data-edit-portfolio-project="${escapeHtml(p._id)}" aria-label="Editar ${escapeHtml(p.name || 'proyecto')}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                <span>Editar</span>
+              </button>` : ''}
+            </div>
             <div class="portfolio-card-pills">
               ${statusBadge(p.status)}
               ${typeText ? `<span class="portfolio-type-pill">${typeText}</span>` : ''}
@@ -537,7 +544,6 @@
           </div>
           <div class="portfolio-card-actions">
             <a class="btn portfolio-card-open" href="/project?id=${encodeURIComponent(p._id)}&ref=portfolio">Abrir</a>
-            ${role === 'promoter' ? `<button class="btn portfolio-card-edit" type="button" data-edit-portfolio-project="${escapeHtml(p._id)}" aria-label="Editar ${escapeHtml(p.name || 'proyecto')}">Editar</button>` : ''}
           </div>
         </div>
       </article>
@@ -553,16 +559,29 @@
   let portfolioEditorProject = null;
 
   const projectEditorTypes = [
-    'Residencial unifamiliar', 'Viviendas adosadas (dÃºplex)', 'Edificio de apartamentos',
+    'Residencial unifamiliar', 'Viviendas adosadas (dúplex)', 'Edificio de apartamentos',
     'Comercial', 'Mixto', 'Residencial vertical PH', 'Residencial horizontal',
-    'Lotes unifamiliares', 'Lotes, adosados y dÃºplex PH', 'Otro'
+    'Lotes unifamiliares', 'Lotes, adosados y dúplex PH', 'Otro'
   ];
 
   function companyReference(company = {}) {
-    return String(company.companyId || company._id || '').trim();
+    return String(company.companyId || company._id || company._portfolioReference || '').trim();
   }
 
   function promoterProfileCompanies() {
+    if (role === 'admin' && portfolioEditorProject) {
+      const legal = portfolioEditorProject.legalData || {};
+      if (!legal.promoterLegalName && !legal.promoterRuc) return [];
+      return [{
+        companyId: legal.promoterCompanyId || '',
+        _portfolioReference: legal.promoterCompanyId || `project-company:${portfolioEditorProject._id}`,
+        name: legal.promoterLegalName || 'Sociedad vinculada al proyecto',
+        ruc: legal.promoterRuc || '',
+        legalRepresentative: legal.legalRepresentative || {},
+        boardMembers: legal.boardMembers || [],
+        shareholders: legal.shareholders || []
+      }];
+    }
     return Array.isArray(promoterProfileState?.promoterProfile?.companies)
       ? promoterProfileState.promoterProfile.companies
       : [];
@@ -597,7 +616,9 @@
       <div class="modal portfolio-project-editor" role="dialog" aria-modal="true" aria-labelledby="portfolioProjectEditorTitle">
         <div class="project-editor-header">
           <div><h3 id="portfolioProjectEditorTitle" style="margin:0;">Editar proyecto</h3><div class="small muted">Los datos de la sociedad proceden de Mi cuenta</div></div>
-          <button class="btn ghost" type="button" data-close-portfolio-editor aria-label="Cerrar">Ã—</button>
+          <button class="project-editor-close" type="button" data-close-portfolio-editor aria-label="Cerrar" title="Cerrar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
         </div>
         <div class="project-editor-body">
           <section class="project-editor-section">
@@ -606,25 +627,25 @@
               <label>Nombre<input id="portfolioEditName" maxlength="200"></label>
               <label>Estado<select id="portfolioEditStatus"><option value="EN_CURSO">EN_CURSO</option><option value="PAUSADO">PAUSADO</option><option value="FINALIZADO">FINALIZADO</option></select></label>
               <label>Tipo de proyecto<select id="portfolioEditType"><option value="">No definido</option>${projectEditorTypes.map(type => `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`).join('')}</select></label>
-              <label>Origen del activo<select id="portfolioEditOrigin"><option value="new">Proyecto nuevo</option><option value="repossessed">Activo reposeÃ­do</option></select></label>
-              <label>RÃ©gimen de propiedad<select id="portfolioEditRegime"><option value="">No definido</option><option value="horizontal_property">Propiedad Horizontal (PH)</option><option value="individual_without_association">Finca individual sin AsociaciÃ³n</option><option value="individual_with_residents_association">Finca individual con AsociaciÃ³n de Residentes</option><option value="undetermined">Pendiente de definir</option></select></label>
-              <label class="wide">DescripciÃ³n<textarea id="portfolioEditDescription" rows="4" maxlength="20000"></textarea></label>
+              <label>Origen del activo<select id="portfolioEditOrigin"><option value="new">Proyecto nuevo</option><option value="repossessed">Activo reposeído</option></select></label>
+              <label>Régimen de propiedad<select id="portfolioEditRegime"><option value="">No definido</option><option value="horizontal_property">Propiedad Horizontal (PH)</option><option value="individual_without_association">Finca individual sin Asociación</option><option value="individual_with_residents_association">Finca individual con Asociación de Residentes</option><option value="undetermined">Pendiente de definir</option></select></label>
+              <label class="wide">Descripción<textarea id="portfolioEditDescription" rows="4" maxlength="20000"></textarea></label>
             </div>
           </section>
           <section class="project-editor-section">
-            <h4>UbicaciÃ³n</h4>
+            <h4>Ubicación</h4>
             <div class="project-editor-grid">
-              <label class="wide">Buscar otra direcciÃ³n<div id="portfolioEditAutocompleteHost"></div><input id="portfolioEditLocation" placeholder="DirecciÃ³n completa"></label>
+              <label class="wide">Buscar otra dirección<div id="portfolioEditAutocompleteHost"></div><input id="portfolioEditLocation" placeholder="Dirección completa"></label>
               <label>Provincia<input id="portfolioEditProvince"></label>
               <label>Distrito<input id="portfolioEditDistrict"></label>
               <label>Corregimiento<input id="portfolioEditCorregimiento"></label>
               <input id="portfolioEditCity" type="hidden"><input id="portfolioEditPlaceId" type="hidden"><input id="portfolioEditLat" type="hidden"><input id="portfolioEditLng" type="hidden">
-              <div id="portfolioEditMap" class="project-editor-map">Cargando mapaâ€¦</div>
+              <div id="portfolioEditMap" class="project-editor-map">Cargando mapa…</div>
               <div class="project-editor-map-tools">
                 <button id="portfolioEditDrawBoundary" class="btn ghost" type="button">Dibujar finca madre</button>
-                <button id="portfolioEditFinishBoundary" class="btn" type="button" disabled>Finalizar perÃ­metro</button>
-                <button id="portfolioEditClearBoundary" class="btn ghost" type="button" disabled>Eliminar perÃ­metro</button>
-                <span id="portfolioEditMapStatus" class="small muted">La direcciÃ³n y el perÃ­metro se pueden modificar.</span>
+                <button id="portfolioEditFinishBoundary" class="btn" type="button" disabled>Finalizar perímetro</button>
+                <button id="portfolioEditClearBoundary" class="btn ghost" type="button" disabled>Eliminar perímetro</button>
+                <span id="portfolioEditMapStatus" class="small muted">La dirección y el perímetro se pueden modificar.</span>
               </div>
             </div>
           </section>
@@ -633,7 +654,7 @@
             <div class="project-editor-grid">
               <label class="wide">Sociedad promotora<select id="portfolioEditCompany"></select></label>
               <div id="portfolioEditCompanySummary" class="project-editor-company-summary"></div>
-              <label>Tipo de garantÃ­a<select id="portfolioEditGuarantee"><option value="">No definida / No aplica</option><option value="trust">Fideicomiso</option><option value="mortgage">Hipoteca</option><option value="antichresis">Anticresis</option></select></label>
+              <label>Tipo de garantía<select id="portfolioEditGuarantee"><option value="">No definida / No aplica</option><option value="trust">Fideicomiso</option><option value="mortgage">Hipoteca</option><option value="antichresis">Anticresis</option></select></label>
               <label id="portfolioEditTrustLabel" hidden>Fideicomiso<input id="portfolioEditTrustName"></label>
             </div>
           </section>
@@ -662,11 +683,11 @@
     const company = promoterProfileCompanies().find(item => companyReference(item) === select?.value);
     if (!summary) return;
     if (!company) {
-      summary.innerHTML = '<span class="muted">Selecciona una sociedad de tu perfil. Si falta alguna, crÃ©ala primero desde Mi cuenta.</span>';
+      summary.innerHTML = '<span class="muted">Selecciona una sociedad de tu perfil. Si falta alguna, créala primero desde Mi cuenta.</span>';
       return;
     }
-    const board = (company.boardMembers || []).map(item => `<li>${escapeHtml(item.name || 'Sin nombre')} â€” ${escapeHtml(item.position || 'Sin cargo')}</li>`).join('') || '<li>Pendiente de completar</li>';
-    const shareholders = (company.shareholders || []).map(item => `<li>${escapeHtml(item.name || 'Sin nombre')} â€” ${escapeHtml(String(item.percentage ?? 0))}%</li>`).join('') || '<li>Pendiente de completar</li>';
+    const board = (company.boardMembers || []).map(item => `<li>${escapeHtml(item.name || 'Sin nombre')} — ${escapeHtml(item.position || 'Sin cargo')}</li>`).join('') || '<li>Pendiente de completar</li>';
+    const shareholders = (company.shareholders || []).map(item => `<li>${escapeHtml(item.name || 'Sin nombre')} — ${escapeHtml(String(item.percentage ?? 0))}%</li>`).join('') || '<li>Pendiente de completar</li>';
     summary.innerHTML = `<dl>
       <div><dt>RUC</dt><dd>${escapeHtml(company.ruc || 'Pendiente')}</dd></div>
       <div><dt>Representante legal</dt><dd>${escapeHtml(company.legalRepresentative?.name || 'Pendiente')}<br><span class="small muted">${escapeHtml(company.legalRepresentative?.cedula || '')}</span></dd></div>
@@ -699,11 +720,11 @@
     const draw = document.getElementById('portfolioEditDrawBoundary');
     const finish = document.getElementById('portfolioEditFinishBoundary');
     const clear = document.getElementById('portfolioEditClearBoundary');
-    if (draw) draw.textContent = portfolioEditorDrawing ? 'Dibujandoâ€¦' : (count ? 'Redibujar finca madre' : 'Dibujar finca madre');
+    if (draw) draw.textContent = portfolioEditorDrawing ? 'Dibujando…' : (count ? 'Redibujar finca madre' : 'Dibujar finca madre');
     if (finish) finish.disabled = !portfolioEditorDrawing || count < 3;
     if (clear) clear.disabled = !count;
     const status = document.getElementById('portfolioEditMapStatus');
-    if (status) status.textContent = message || (count >= 3 ? `PerÃ­metro definido con ${count} vÃ©rtices.` : portfolioEditorDrawing ? `Marca al menos tres vÃ©rtices (${count}/3).` : 'La direcciÃ³n y el perÃ­metro se pueden modificar.');
+    if (status) status.textContent = message || (count >= 3 ? `Perímetro definido con ${count} vértices.` : portfolioEditorDrawing ? `Marca al menos tres vértices (${count}/3).` : 'La dirección y el perímetro se pueden modificar.');
   }
 
   function clearPortfolioEditorBoundary() {
@@ -725,7 +746,7 @@
     clearPortfolioEditorBoundary();
     ensurePortfolioEditorBoundary();
     portfolioEditorDrawing = true;
-    updatePortfolioEditorBoundaryControls('Pulsa sobre el mapa para marcar cada vÃ©rtice de la finca madre.');
+    updatePortfolioEditorBoundaryControls('Pulsa sobre el mapa para marcar cada vértice de la finca madre.');
   }
 
   function finishPortfolioEditorBoundary() {
@@ -770,7 +791,7 @@
       const { results } = await portfolioEditorGeocoder.geocode({ location: position });
       if (results?.[0]) applyPortfolioEditorPlace(results[0], { keepViewport: true });
     } catch (error) {
-      console.warn('No se pudo completar la direcciÃ³n del proyecto', error);
+      console.warn('No se pudo completar la dirección del proyecto', error);
     }
   }
 
@@ -781,7 +802,7 @@
       if (!portfolioEditorMap) {
         const config = await API.get('/api/projects/config/maps');
         const apiKey = String(config?.googleMapsBrowserApiKey || '').trim();
-        if (!apiKey) throw new Error('Google Maps pendiente de configuraciÃ³n');
+        if (!apiKey) throw new Error('Google Maps pendiente de configuración');
         await loadBank73GoogleMaps(apiKey);
         mapElement.textContent = '';
         portfolioEditorMap = new google.maps.Map(mapElement, { center: PANAMA_MAP_CENTER, zoom: 8, mapTypeControl: false, streetViewControl: false });
@@ -790,7 +811,7 @@
         portfolioEditorGeocoder = new Geocoder();
         const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
         portfolioEditorAutocomplete = new PlaceAutocompleteElement();
-        portfolioEditorAutocomplete.placeholder = 'Buscar otra direcciÃ³n en PanamÃ¡';
+        portfolioEditorAutocomplete.placeholder = 'Buscar otra dirección en Panamá';
         portfolioEditorAutocomplete.includedRegionCodes = ['pa'];
         document.getElementById('portfolioEditAutocompleteHost')?.replaceChildren(portfolioEditorAutocomplete);
         portfolioEditorAutocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
@@ -828,12 +849,12 @@
       setTimeout(() => google.maps.event.trigger(portfolioEditorMap, 'resize'), 0);
     } catch (error) {
       console.error('[Portfolio project editor map]', error);
-      mapElement.textContent = 'No se pudo cargar Google Maps. La direcciÃ³n sigue siendo editable.';
+      mapElement.textContent = 'No se pudo cargar Google Maps. La dirección sigue siendo editable.';
     }
   }
 
   async function openPortfolioProjectEditor(projectId) {
-    if (role !== 'promoter' || !projectId) return;
+    if (!CAN_EDIT_PORTFOLIO_PROJECT || !projectId) return;
     ensurePortfolioProjectEditor();
     const backdrop = document.getElementById('portfolioProjectEditorBackdrop');
     backdrop.classList.add('show');
@@ -857,7 +878,7 @@
       Object.entries(fields).forEach(([id, value]) => { const element = document.getElementById(id); if (element) element.value = value; });
       const companies = promoterProfileCompanies();
       const companySelect = document.getElementById('portfolioEditCompany');
-      companySelect.innerHTML = '<option value="">Selecciona una sociedad</option>' + companies.map(company => `<option value="${escapeHtml(companyReference(company))}">${escapeHtml(company.name || 'Sociedad sin nombre')} â€” ${escapeHtml(company.ruc || 'sin RUC')}</option>`).join('');
+      companySelect.innerHTML = '<option value="">Selecciona una sociedad</option>' + companies.map(company => `<option value="${escapeHtml(companyReference(company))}">${escapeHtml(company.name || 'Sociedad sin nombre')} — ${escapeHtml(company.ruc || 'sin RUC')}</option>`).join('');
       const linkedCompany = findEditorCompany(legal);
       companySelect.value = linkedCompany ? companyReference(linkedCompany) : '';
       renderPortfolioEditorCompany();
@@ -873,7 +894,7 @@
     const project = portfolioEditorProject;
     const company = promoterProfileCompanies().find(item => companyReference(item) === document.getElementById('portfolioEditCompany')?.value);
     if (!project?._id) return;
-    if (!company) return alert('Selecciona una sociedad promotora de Mi cuenta.');
+    if (!company && role === 'promoter') return alert('Selecciona una sociedad promotora de Mi cuenta.');
     const name = document.getElementById('portfolioEditName')?.value.trim();
     if (!name) return alert('El nombre del proyecto es obligatorio.');
     const guaranteeType = document.getElementById('portfolioEditGuarantee')?.value || '';
@@ -883,7 +904,7 @@
       const lat = Number(document.getElementById('portfolioEditLat')?.value);
       const lng = Number(document.getElementById('portfolioEditLng')?.value);
       const existingLegal = project.legalData || {};
-      await API.put(`/api/projects/${encodeURIComponent(project._id)}`, {
+      const payload = {
         name,
         description: document.getElementById('portfolioEditDescription')?.value.trim() || '',
         status: document.getElementById('portfolioEditStatus')?.value || 'EN_CURSO',
@@ -900,8 +921,10 @@
           googlePlaceId: document.getElementById('portfolioEditPlaceId')?.value.trim() || '',
           coordinates: { lat: Number.isFinite(lat) ? lat : null, lng: Number.isFinite(lng) ? lng : null }
         },
-        parentParcelBoundary: portfolioEditorBoundaryGeoJson(),
-        legalData: {
+        parentParcelBoundary: portfolioEditorBoundaryGeoJson()
+      };
+      if (company) {
+        payload.legalData = {
           ...existingLegal,
           promoterEntryMode: 'registered',
           promoterCompanyId: companyReference(company),
@@ -913,8 +936,9 @@
           guaranteeType,
           trustApplies: guaranteeType === 'trust',
           trustName: guaranteeType === 'trust' ? (document.getElementById('portfolioEditTrustName')?.value.trim() || '') : ''
-        }
-      });
+        };
+      }
+      await API.put(`/api/projects/${encodeURIComponent(project._id)}`, payload);
       document.getElementById('portfolioProjectEditorBackdrop')?.classList.remove('show');
       await loadList();
     } catch (error) {

@@ -190,6 +190,8 @@ test('promotor y superadmin pueden vincular sociedades registradas al editar pro
   const syncService = read('services/promoterCompanySync.js');
 
   assert.match(portfolio, /data-edit-portfolio-project/);
+  assert.match(portfolio, /CAN_EDIT_PORTFOLIO_PROJECT = role === 'admin' \|\| role === 'promoter'/);
+  assert.match(portfolio, /if \(!CAN_EDIT_PORTFOLIO_PROJECT \|\| !projectId\) return/);
   assert.match(portfolio, /function openPortfolioProjectEditor/);
   assert.match(portfolio, /id="portfolioEditCompany"/);
   assert.match(portfolio, /promoterEntryMode: 'registered'/);
