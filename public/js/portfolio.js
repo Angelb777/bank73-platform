@@ -24,9 +24,6 @@
   const cancelProfileModalBtn = document.getElementById('cancelProfileModal');
   const saveProfileModalBtn = document.getElementById('saveProfileModal');
   const profileCompletionText = document.getElementById('profileCompletionText');
-  const profileRequiredBackdrop = document.getElementById('profileRequiredBackdrop');
-  const closeProfileRequiredBtn = document.getElementById('closeProfileRequired');
-  const goToPromoterProfileBtn = document.getElementById('goToPromoterProfile');
   const promoterMap = new Map();
   let promoterOptionsLoaded = false;
   const createPromoterProfiles = new Map();
@@ -158,25 +155,25 @@
       row.dataset.companyId = company.companyId || company._id || '';
       row.innerHTML = `
         <div class="profile-company-fields">
-          <label><span>Sociedad ${index + 1} · Nombre</span><input data-company-name type="text" placeholder="Razón social"></label>
-          <label><span>Año de constitución</span><input data-company-year type="number" min="1800" max="${new Date().getFullYear()}" step="1" placeholder="Ej: 2012"></label>
-          <label><span>RUC</span><input data-company-ruc type="text" placeholder="RUC de la sociedad"></label>
+          <label><span>Sociedad ${index + 1} · Nombre *</span><input data-company-name type="text" placeholder="Razón social"></label>
+          <label><span>Año de constitución *</span><input data-company-year type="number" min="1800" max="${new Date().getFullYear()}" step="1" placeholder="Ej: 2012"></label>
+          <label><span>RUC *</span><input data-company-ruc type="text" placeholder="RUC de la sociedad"></label>
           <label class="profile-company-primary" title="Usar esta sociedad por defecto"><input data-company-primary type="radio" name="pp-primary-company"> Sociedad principal</label>
           <button class="btn ghost profile-company-remove" data-remove-company type="button" title="Eliminar sociedad" aria-label="Eliminar sociedad">×</button>
         </div>
         <div class="profile-company-details">
           <div class="profile-company-details-title">Datos legales y laborales</div>
-          <label>Representante legal<input data-company-legal-representative="name" type="text" placeholder="Nombre completo"></label>
-          <label>Cédula o pasaporte<input data-company-legal-representative="cedula" type="text" placeholder="Identificación"></label>
-          <label>Aviso de operación<input data-company-operation-notice type="text" placeholder="Número o referencia"></label>
-          <label>Inscrita como empleadora en la CSS<select data-company-css-employer><option value="">No definido</option><option value="true">Sí</option><option value="false">No</option></select></label>
+          <label>Representante legal *<input data-company-legal-representative="name" type="text" placeholder="Nombre completo"></label>
+          <label>Cédula o pasaporte *<input data-company-legal-representative="cedula" type="text" placeholder="Identificación"></label>
+          <label>Aviso de operación *<input data-company-operation-notice type="text" placeholder="Número o referencia"></label>
+          <label>Inscrita como empleadora en la CSS *<select data-company-css-employer><option value="">No definido</option><option value="true">Sí</option><option value="false">No</option></select></label>
         </div>
         <div class="profile-company-shareholders">
-          <div class="profile-company-shareholders-head"><strong>Junta directiva</strong><button class="btn ghost" data-add-company-board-member type="button">+ Añadir directivo</button></div>
+          <div class="profile-company-shareholders-head"><strong>Junta directiva *</strong><button class="btn ghost" data-add-company-board-member type="button">+ Añadir directivo</button></div>
           <div data-company-board-members></div>
         </div>
         <div class="profile-company-shareholders">
-          <div class="profile-company-shareholders-head"><strong>Junta accionarial</strong><button class="btn ghost" data-add-company-shareholder type="button">+ Añadir accionista</button></div>
+          <div class="profile-company-shareholders-head"><strong>Junta accionarial *</strong><button class="btn ghost" data-add-company-shareholder type="button">+ Añadir accionista</button></div>
           <div data-company-shareholders></div>
         </div>`;
       row.querySelector('[data-company-name]').value = company.name || '';
@@ -238,24 +235,21 @@
         percentage: numberOrNull(shareholder.querySelector('[data-company-shareholder="percentage"]')?.value)
       })),
       isPrimary: !!row.querySelector('[data-company-primary]')?.checked
-    })).filter(company => company.name || company.incorporationYear !== null);
+    })).filter(company => company.name || company.incorporationYear !== null || company.ruc ||
+      company.legalRepresentative.name || company.legalRepresentative.cedula || company.boardMembers.length ||
+      company.operationNotice || typeof company.cssEmployerRegistered === 'boolean' || company.shareholders.length);
     if (companies.some(company => !company.name || !Number.isInteger(company.incorporationYear) || company.incorporationYear < 1800 || company.incorporationYear > currentYear)) {
-      throw new Error(`Cada sociedad debe tener nombre y un año de constitución entre 1800 y ${currentYear}.`);
+      throw new Error(`Las sociedades iniciadas deben tener nombre y un año de constitución entre 1800 y ${currentYear}.`);
     }
     if (companies.length && !companies.some(company => company.isPrimary)) companies[0].isPrimary = true;
     for (const company of companies) {
-      if (!company.ruc) throw new Error(`Indica el RUC de ${company.name}.`);
-      if (!company.legalRepresentative.name || !company.legalRepresentative.cedula) throw new Error(`Completa el representante legal y su identificación en ${company.name}.`);
-      if (!company.boardMembers.length) throw new Error(`Añade al menos un miembro de la junta directiva de ${company.name}.`);
+      if (!!company.legalRepresentative.name !== !!company.legalRepresentative.cedula) throw new Error(`Completa el representante legal y su identificación en ${company.name}.`);
       if (company.boardMembers.some(item => !item.name || !item.cedula || !item.position)) throw new Error(`Completa nombre, cédula y cargo de la junta directiva de ${company.name}.`);
-      if (!company.operationNotice) throw new Error(`Indica el aviso de operación de ${company.name}.`);
-      if (typeof company.cssEmployerRegistered !== 'boolean') throw new Error(`Indica si ${company.name} está inscrita como empleadora en la CSS.`);
-      if (!company.shareholders.length) throw new Error(`Añade al menos un accionista a ${company.name}.`);
       if (company.shareholders.some(item => !item.name || !item.cedula || !(item.percentage > 0) || item.percentage > 100)) {
         throw new Error(`Completa nombre, cédula y porcentaje de todos los accionistas de ${company.name}.`);
       }
       const total = company.shareholders.reduce((sum, item) => sum + item.percentage, 0);
-      if (Math.abs(total - 100) > 0.001) throw new Error(`Los porcentajes de ${company.name} deben sumar 100%.`);
+      if (company.shareholders.length && Math.abs(total - 100) > 0.001) throw new Error(`Los porcentajes de ${company.name} deben sumar 100%.`);
     }
     return companies;
   }
@@ -379,16 +373,6 @@
       updateProfileButton({ sufficient: false, percent: 0 });
       return null;
     }
-  }
-
-  function showPromoterProfileRequired(completion = {}) {
-    const percent = Math.max(0, Math.min(100, Number(completion.percent) || 0));
-    const minimum = Math.max(0, Math.min(100, Number(completion.minimumPercent) || 90));
-    const progress = document.getElementById('profileRequiredProgress');
-    const text = document.getElementById('profileRequiredPercent');
-    if (progress) progress.style.width = `${percent}%`;
-    if (text) text.textContent = `Perfil completado al ${percent}% · mínimo actual: ${minimum}%`;
-    profileRequiredBackdrop?.classList.add('show');
   }
 
   async function loadPromotersForFilters() {
@@ -4634,12 +4618,7 @@
   const openModal = async () => {
     if (!modal) return;
     if (role === 'promoter') {
-      const profileData = await loadPromoterProfile();
-      const completion = profileData?.promoterProfileCompletion || promoterProfileState?.promoterProfileCompletion || {};
-      if (completion.sufficient !== true) {
-        showPromoterProfileRequired(completion);
-        return;
-      }
+      await loadPromoterProfile();
     }
     modal.classList.remove('is-fullscreen');
     if (btnExpandCreate) { btnExpandCreate.textContent = '⛶'; btnExpandCreate.title = 'Pantalla completa'; }
@@ -5355,16 +5334,6 @@
   });
 
   if (role === 'promoter') {
-    const closeProfileRequired = () => profileRequiredBackdrop?.classList.remove('show');
-    closeProfileRequiredBtn?.addEventListener('click', closeProfileRequired);
-    profileRequiredBackdrop?.addEventListener('click', event => {
-      if (event.target === profileRequiredBackdrop) closeProfileRequired();
-    });
-    goToPromoterProfileBtn?.addEventListener('click', async () => {
-      closeProfileRequired();
-      await loadPromoterProfile();
-      profileModalBackdrop?.classList.add('show');
-    });
     profileBtn?.addEventListener('click', async () => {
       await loadPromoterProfile();
       profileModalBackdrop?.classList.add('show');

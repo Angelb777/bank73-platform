@@ -1878,19 +1878,6 @@ router.get('/commercial-template/download', requireRole('admin','bank','promoter
 router.post('/', requireRole('admin','bank','promoter'), async (req, res) => {
   try {
     const tenantKey = req.tenantKey;
-    const creatorRole = String(req.user?.role || '').toLowerCase();
-    if (creatorRole === 'promoter') {
-      const creator = await User.findOne({ _id: req.user.userId, tenantKey }).select('promoterProfile').lean();
-      if (!creator) return res.status(404).json({ error: 'Usuario promotor no encontrado' });
-      const completion = User.promoterProfileCompletion(creator.promoterProfile || {});
-      if (!completion.sufficient) {
-        return res.status(403).json({
-          error: 'Debes completar tu perfil de promotor antes de crear proyectos',
-          code: 'promoter_profile_incomplete',
-          promoterProfileCompletion: completion
-        });
-      }
-    }
     const body = { ...req.body, tenantKey };
     const initialChecklistKeys = sanitizeInitialChecklistKeys(body.initialChecklistCompletedKeys || body.initialChecklistsCompleted || []);
     const initialChecklistDocumentKeys = sanitizeInitialChecklistKeys(body.initialChecklistDocumentKeys || []);

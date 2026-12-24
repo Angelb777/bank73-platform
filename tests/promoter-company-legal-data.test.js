@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { sanitizePromoterProfile } = require('../utils/promoterProfile');
+const { sanitizePromoterProfile, promoterVerificationReadiness } = require('../utils/promoterProfile');
 
 const read = relative => fs.readFileSync(path.join(__dirname, '..', relative), 'utf8');
 
@@ -75,6 +75,56 @@ test('los porcentajes de una sociedad deben sumar 100%', () => {
     shareholders: [{ name: 'Ana', cedula: '8-100-200', percentage: 80 }],
     isPrimary: true
   })), /sumar 100%/i);
+});
+
+test('la verificación del promotor exige los datos legales aportados durante el registro', () => {
+  const complete = sanitizePromoterProfile(baseProfile({
+    name: 'Promotora Verificable, S.A.',
+    incorporationYear: 2024,
+    ruc: 'RUC-VERIFY',
+    legalRepresentative: { name: 'Ana Pérez', cedula: '8-100-200' },
+    boardMembers: [{ name: 'Ana Pérez', cedula: '8-100-200', position: 'Presidenta' }],
+    operationNotice: 'AO-123',
+    cssEmployerRegistered: true,
+    shareholders: [{ name: 'Ana Pérez', cedula: '8-100-200', percentage: 100 }],
+    isPrimary: true
+  }));
+  assert.equal(promoterVerificationReadiness(complete).ready, true);
+
+  const incomplete = sanitizePromoterProfile(baseProfile({
+    name: 'Promotora Pendiente, S.A.',
+    incorporationYear: 2024,
+    isPrimary: true
+  }));
+  const readiness = promoterVerificationReadiness(incomplete);
+  assert.equal(readiness.ready, false);
+  assert.ok(readiness.missing.some(item => item.key === 'ruc'));
+  assert.ok(readiness.missing.some(item => item.key === 'shareholders'));
+});
+
+test('el registro solicita el perfil legal y el administrador puede revisarlo antes de aprobar', () => {
+  const registerHtml = read('public/register.html');
+  const registerJs = read('public/js/register.js');
+  const dashboard = read('public/js/dashboard.js');
+  const authRoutes = read('routes/auth.js');
+  const adminRoutes = read('routes/admin.js');
+
+  assert.match(registerHtml, /id="promoterProfileWrap"/);
+  assert.match(registerHtml, /id="promoterLegalRepresentativeName"/);
+  assert.match(registerHtml, /id="promoterOperationNotice"/);
+  assert.match(registerJs, /collectPromoterProfile/);
+  assert.match(registerJs, /promoterProfile: roleReq === 'promoter'/);
+  assert.match(dashboard, /Revisar datos del promotor/);
+  assert.match(authRoutes, /promoterVerificationReadiness/);
+  assert.match(adminRoutes, /promoter_verification_data_incomplete/);
+});
+
+test('crear un proyecto ya no depende del porcentaje global del perfil', () => {
+  const portfolio = read('public/js/portfolio.js');
+  const routes = read('routes/projects.js');
+  assert.doesNotMatch(portfolio, /completion\.sufficient !== true/);
+  assert.doesNotMatch(routes, /promoter_profile_incomplete/);
+  assert.doesNotMatch(read('public/portfolio.html'), /profileRequiredBackdrop/);
 });
 
 test('la creación de proyecto ofrece modo manual y bloquea los datos de sociedades registradas', () => {

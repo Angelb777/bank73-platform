@@ -60,6 +60,49 @@
           <select id="bankName" disabled></select>
         </div>
 
+        <section id="promoterProfileWrap" class="register-promoter-profile" hidden>
+          <div class="register-promoter-heading">
+            <h3>Datos de la promotora</h3>
+            <p class="small muted">El administrador revisará esta información antes de verificar tu cuenta. Podrás editarla posteriormente desde tu perfil.</p>
+          </div>
+
+          <div class="register-promoter-grid">
+            <label>Razón social *<input id="promoterCompanyName" type="text" maxlength="180" /></label>
+            <label>Año de constitución *<input id="promoterIncorporationYear" type="number" min="1800" max="9999" step="1" /></label>
+            <label>RUC *<input id="promoterRuc" type="text" maxlength="120" /></label>
+            <label>Tipo de promotor
+              <select id="promoterType">
+                <option value="No definido">No definido</option>
+                <option value="Promotor constructor">Promotor constructor</option>
+                <option value="Llave en mano">Llave en mano</option>
+                <option value="Subcontratación">Subcontratación</option>
+                <option value="Gestión fragmentada">Gestión fragmentada</option>
+              </select>
+            </label>
+            <label>Representante legal *<input id="promoterLegalRepresentativeName" type="text" maxlength="180" /></label>
+            <label>Cédula o pasaporte *<input id="promoterLegalRepresentativeId" type="text" maxlength="80" /></label>
+            <label>Aviso de operación *<input id="promoterOperationNotice" type="text" maxlength="180" /></label>
+            <label>Inscrita como empleadora en la CSS *
+              <select id="promoterCssEmployer">
+                <option value="">Selecciona una opción</option>
+                <option value="true">Sí</option>
+                <option value="false">No</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="register-promoter-list">
+            <div class="register-promoter-list-head"><strong>Junta directiva *</strong><button id="addPromoterBoardMember" class="ghost small" type="button">+ Añadir directivo</button></div>
+            <div id="promoterBoardMembers"></div>
+          </div>
+
+          <div class="register-promoter-list">
+            <div class="register-promoter-list-head"><strong>Accionistas *</strong><button id="addPromoterShareholder" class="ghost small" type="button">+ Añadir accionista</button></div>
+            <div id="promoterShareholders"></div>
+            <p id="promoterShareholderTotal" class="small muted">Total: 0 %</p>
+          </div>
+        </section>
+
         <div class="register-legal-consent">
           <label class="register-consent-option">
             <input type="checkbox" id="termsAccepted" required />

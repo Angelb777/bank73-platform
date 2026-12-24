@@ -18,7 +18,10 @@ const { requireRole } = require('../middleware/rbac'); // ROLE-SEP
 const audit = require('../utils/audit');
 const { moduleEnabled, setModuleEnabled } = require('../services/moduleSettings');
 const { tenantKeyFromBankName: sharedTenantKeyFromBankName } = require('../utils/tenants');
-const { sanitizePromoterProfile: sanitizePromoterProfileShared } = require('../utils/promoterProfile');
+const {
+  sanitizePromoterProfile: sanitizePromoterProfileShared,
+  promoterVerificationReadiness
+} = require('../utils/promoterProfile');
 const { syncPromoterCompaniesToProjects, assertReferencedCompaniesPreserved } = require('../services/promoterCompanySync');
 const fs = require('fs');
 const path = require('path');
@@ -758,6 +761,17 @@ router.post('/users/:id/approve', async (req, res) => {
 
     if (!VALID_ROLES.includes(finalRole)) {
       return res.status(400).json({ error: 'Rol inválido' });
+    }
+
+    if (finalRole === 'promoter') {
+      const readiness = promoterVerificationReadiness(user.promoterProfile || {});
+      if (!readiness.ready) {
+        return res.status(409).json({
+          error: `Revisa el perfil antes de aprobar la cuenta. Faltan: ${readiness.missing.map(item => item.label).join(', ')}.`,
+          code: 'promoter_verification_data_incomplete',
+          missingFields: readiness.missing
+        });
+      }
     }
 
     user.role = finalRole;

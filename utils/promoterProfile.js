@@ -114,7 +114,7 @@ function sanitizePromoterProfile(input = {}, options = {}) {
     }];
   }
   if (companies.some(company => !company.name || !Number.isInteger(company.incorporationYear) || company.incorporationYear < 1800 || company.incorporationYear > currentYear)) {
-    const err = new Error(`Cada sociedad debe tener nombre y un año de constitución entre 1800 y ${currentYear}.`);
+    const err = new Error(`Las sociedades iniciadas deben tener nombre y un año de constitución entre 1800 y ${currentYear}.`);
     err.status = 400;
     throw err;
   }
@@ -176,4 +176,26 @@ function sanitizePromoterProfile(input = {}, options = {}) {
   };
 }
 
-module.exports = { sanitizePromoterProfile };
+function promoterVerificationReadiness(profile = {}) {
+  const company = Array.isArray(profile.companies)
+    ? (profile.companies.find(item => item?.isPrimary) || profile.companies[0])
+    : null;
+  const boardMembers = Array.isArray(company?.boardMembers) ? company.boardMembers : [];
+  const shareholders = Array.isArray(company?.shareholders) ? company.shareholders : [];
+  const shareholderTotal = shareholders.reduce((sum, item) => sum + Number(item?.percentage || 0), 0);
+  const checks = [
+    ['companyName', 'Razón social', !!String(company?.name || '').trim()],
+    ['incorporationYear', 'Año de constitución', Number.isInteger(Number(company?.incorporationYear))],
+    ['ruc', 'RUC', !!String(company?.ruc || '').trim()],
+    ['legalRepresentativeName', 'Representante legal', !!String(company?.legalRepresentative?.name || '').trim()],
+    ['legalRepresentativeId', 'Identificación del representante legal', !!String(company?.legalRepresentative?.cedula || '').trim()],
+    ['operationNotice', 'Aviso de operación', !!String(company?.operationNotice || '').trim()],
+    ['cssEmployerRegistered', 'Situación como empleador en la CSS', typeof company?.cssEmployerRegistered === 'boolean'],
+    ['boardMembers', 'Junta directiva', boardMembers.length > 0 && boardMembers.every(item => item?.name && item?.cedula && item?.position)],
+    ['shareholders', 'Accionistas', shareholders.length > 0 && shareholders.every(item => item?.name && item?.cedula && Number(item?.percentage) > 0) && Math.abs(shareholderTotal - 100) <= 0.001]
+  ];
+  const missing = checks.filter(([, , ready]) => !ready).map(([key, label]) => ({ key, label }));
+  return { ready: missing.length === 0, missing };
+}
+
+module.exports = { sanitizePromoterProfile, promoterVerificationReadiness };

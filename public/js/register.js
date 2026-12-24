@@ -11,6 +11,10 @@
   const roleSelect = document.getElementById('roleRequested');
   const bankPickerWrap = document.getElementById('bankPickerWrap');
   const bankNameSelect = document.getElementById('bankName');
+  const promoterProfileWrap = document.getElementById('promoterProfileWrap');
+  const promoterBoardMembers = document.getElementById('promoterBoardMembers');
+  const promoterShareholders = document.getElementById('promoterShareholders');
+  const promoterShareholderTotal = document.getElementById('promoterShareholderTotal');
   let legalVersion = '';
 
   fetch('/api/legal/documents')
@@ -82,6 +86,7 @@
 
   function syncBankPicker() {
     const isBank = getRequestedRole() === 'bank';
+    const isPromoter = getRequestedRole() === 'promoter';
     if (bankPickerWrap) {
       bankPickerWrap.hidden = !isBank;
       bankPickerWrap.style.display = isBank ? '' : 'none';
@@ -91,10 +96,106 @@
       bankNameSelect.disabled = !isBank;
       if (!isBank) bankNameSelect.value = '';
     }
+    if (promoterProfileWrap) {
+      promoterProfileWrap.hidden = !isPromoter;
+      promoterProfileWrap.querySelectorAll('input, select, button').forEach(control => { control.disabled = !isPromoter; });
+      [
+        'promoterCompanyName', 'promoterIncorporationYear', 'promoterRuc',
+        'promoterLegalRepresentativeName', 'promoterLegalRepresentativeId',
+        'promoterOperationNotice', 'promoterCssEmployer'
+      ].forEach(id => {
+        const control = document.getElementById(id);
+        if (control) control.required = isPromoter;
+      });
+    }
   }
 
   roleSelect?.addEventListener('change', syncBankPicker);
   syncBankPicker();
+
+  function boardMemberRow() {
+    return `<div class="register-promoter-row" data-promoter-board-row>
+      <label>Nombre *<input data-board-field="name" type="text" maxlength="180" required></label>
+      <label>Cédula o pasaporte *<input data-board-field="cedula" type="text" maxlength="80" required></label>
+      <label>Cargo *<input data-board-field="position" type="text" maxlength="120" required></label>
+      <button class="ghost small register-promoter-remove" data-remove-promoter-board type="button" aria-label="Quitar directivo">×</button>
+    </div>`;
+  }
+
+  function shareholderRow() {
+    return `<div class="register-promoter-row" data-promoter-shareholder-row>
+      <label>Nombre *<input data-shareholder-field="name" type="text" maxlength="180" required></label>
+      <label>Cédula o pasaporte *<input data-shareholder-field="cedula" type="text" maxlength="80" required></label>
+      <label>Porcentaje *<input data-shareholder-field="percentage" type="number" min="0.01" max="100" step="any" required></label>
+      <button class="ghost small register-promoter-remove" data-remove-promoter-shareholder type="button" aria-label="Quitar accionista">×</button>
+    </div>`;
+  }
+
+  function updateShareholderTotal() {
+    const total = Array.from(promoterShareholders?.querySelectorAll('[data-shareholder-field="percentage"]') || [])
+      .reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+    if (promoterShareholderTotal) {
+      promoterShareholderTotal.textContent = `Total: ${total.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`;
+      promoterShareholderTotal.style.color = Math.abs(total - 100) <= 0.001 ? '#6ee7b7' : '';
+    }
+  }
+
+  promoterBoardMembers?.insertAdjacentHTML('beforeend', boardMemberRow());
+  promoterShareholders?.insertAdjacentHTML('beforeend', shareholderRow());
+  const promoterYearInput = document.getElementById('promoterIncorporationYear');
+  if (promoterYearInput) promoterYearInput.max = String(new Date().getFullYear());
+  document.getElementById('addPromoterBoardMember')?.addEventListener('click', () => promoterBoardMembers?.insertAdjacentHTML('beforeend', boardMemberRow()));
+  document.getElementById('addPromoterShareholder')?.addEventListener('click', () => promoterShareholders?.insertAdjacentHTML('beforeend', shareholderRow()));
+  promoterBoardMembers?.addEventListener('click', event => {
+    if (!event.target.closest('[data-remove-promoter-board]')) return;
+    event.target.closest('[data-promoter-board-row]')?.remove();
+  });
+  promoterShareholders?.addEventListener('click', event => {
+    if (!event.target.closest('[data-remove-promoter-shareholder]')) return;
+    event.target.closest('[data-promoter-shareholder-row]')?.remove();
+    updateShareholderTotal();
+  });
+  promoterShareholders?.addEventListener('input', updateShareholderTotal);
+  updateShareholderTotal();
+  syncBankPicker();
+
+  function collectPromoterProfile() {
+    const boardMembers = Array.from(promoterBoardMembers?.querySelectorAll('[data-promoter-board-row]') || []).map(row => ({
+      name: row.querySelector('[data-board-field="name"]')?.value.trim() || '',
+      cedula: row.querySelector('[data-board-field="cedula"]')?.value.trim() || '',
+      position: row.querySelector('[data-board-field="position"]')?.value.trim() || ''
+    }));
+    const shareholders = Array.from(promoterShareholders?.querySelectorAll('[data-promoter-shareholder-row]') || []).map(row => ({
+      name: row.querySelector('[data-shareholder-field="name"]')?.value.trim() || '',
+      cedula: row.querySelector('[data-shareholder-field="cedula"]')?.value.trim() || '',
+      percentage: Number(row.querySelector('[data-shareholder-field="percentage"]')?.value)
+    }));
+    if (!boardMembers.length) throw new Error('Añade al menos un miembro de la junta directiva.');
+    if (!shareholders.length) throw new Error('Añade al menos un accionista.');
+    const total = shareholders.reduce((sum, item) => sum + item.percentage, 0);
+    if (Math.abs(total - 100) > 0.001) throw new Error('Los porcentajes de los accionistas deben sumar 100 %.');
+    const companyName = document.getElementById('promoterCompanyName')?.value.trim() || '';
+    const incorporationYear = Number(document.getElementById('promoterIncorporationYear')?.value);
+    return {
+      companyName,
+      incorporationYear,
+      promoterType: document.getElementById('promoterType')?.value || 'No definido',
+      companies: [{
+        name: companyName,
+        incorporationYear,
+        ruc: document.getElementById('promoterRuc')?.value.trim() || '',
+        legalRepresentative: {
+          name: document.getElementById('promoterLegalRepresentativeName')?.value.trim() || '',
+          cedula: document.getElementById('promoterLegalRepresentativeId')?.value.trim() || ''
+        },
+        boardMembers,
+        operationNotice: document.getElementById('promoterOperationNotice')?.value.trim() || '',
+        cssEmployerRegistered: document.getElementById('promoterCssEmployer')?.value === 'true',
+        shareholders,
+        isPrimary: true
+      }]
+    };
+  }
 
   // 👁️ Mostrar/ocultar contraseña
   if (toggle && pwd) {
@@ -176,6 +277,7 @@
     const bankName = bankNameSelect?.value?.trim() || '';
     const termsAccepted = document.getElementById('termsAccepted')?.checked === true;
     const privacyAcknowledged = document.getElementById('privacyAcknowledged')?.checked === true;
+    let promoterProfile;
 
     if (!password || password.length < 12) {
       if (msg) { msg.textContent = 'La contraseña debe tener al menos 12 caracteres.'; msg.style.color = 'salmon'; }
@@ -207,6 +309,16 @@
       return;
     }
 
+    if (roleReq === 'promoter') {
+      try {
+        promoterProfile = collectPromoterProfile();
+      } catch (error) {
+        if (msg) { msg.textContent = error.message; msg.style.color = 'salmon'; }
+        btn && btn.classList.remove('loading');
+        return;
+      }
+    }
+
     if (!termsAccepted || !privacyAcknowledged) {
       if (msg) { msg.textContent = 'Debes aceptar los términos y confirmar la lectura de la política de privacidad.'; msg.style.color = 'salmon'; }
       btn && btn.classList.remove('loading');
@@ -230,6 +342,7 @@
           name, email, password,
           roleRequested: roleReq,
           bankName: roleReq === 'bank' ? bankName : '',
+          promoterProfile: roleReq === 'promoter' ? promoterProfile : undefined,
           legalVersion,
           termsAccepted: true,
           ndaAccepted: true,

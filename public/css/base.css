@@ -97,6 +97,28 @@ body {
 .small { font-size: 12px; }
 
 .login-form { margin-top: 16px; display: grid; gap: 10px; }
+.register-promoter-profile {
+  display: grid;
+  gap: 16px;
+  margin: 10px 0;
+  padding: 18px;
+  border: 1px solid rgba(90,162,255,.32);
+  border-radius: 14px;
+  background: rgba(15,23,42,.35);
+}
+.register-promoter-profile[hidden] { display: none; }
+.register-promoter-heading h3 { margin: 0 0 5px; }
+.register-promoter-heading p { margin: 0; line-height: 1.5; }
+.register-promoter-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.register-promoter-grid label { display: grid; gap: 6px; }
+.register-promoter-list { display: grid; gap: 9px; padding-top: 13px; border-top: 1px solid rgba(255,255,255,.12); }
+.register-promoter-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.register-promoter-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 8px; }
+.register-promoter-row label { display: grid; gap: 5px; }
+.register-promoter-remove { min-height: 42px; }
+@media (max-width: 720px) {
+  .register-promoter-grid, .register-promoter-row { grid-template-columns: 1fr; }
+}
 label { font-size: 13px; color: #cdd6f4; }
 input[type="email"], input[type="password"], input[type="text"], input[type="number"], input[type="date"] {
   width: 100%;

@@ -785,16 +785,18 @@ function promoterProfileCell(u = {}) {
   if (!isPromoterLikeUser(u)) return '<span class="muted">No definido</span>';
   const category = u.promoterCategory || 'Emergente';
   const companyName = u.promoterProfile?.companyName || '';
+  const primaryCompany = u.promoterProfile?.companies?.find(company => company?.isPrimary) || u.promoterProfile?.companies?.[0] || {};
   const promoterType = u.promoterProfile?.promoterType || 'No definido';
   const lines = [
     companyName ? `<strong class="promoter-profile-company">${escapeHtml(companyName)}</strong>` : '',
+    primaryCompany.ruc ? `<span class="promoter-profile-category">RUC: ${escapeHtml(primaryCompany.ruc)}</span>` : '<span class="promoter-profile-category">Datos pendientes de revisar</span>',
     promoterType && promoterType !== 'No definido' ? `<span class="promoter-profile-category">${escapeHtml(promoterType)}</span>` : '',
     category && category !== 'No definido' ? `<span class="promoter-profile-category">${escapeHtml(category)}</span>` : ''
   ].filter(Boolean).join('');
   return `
     <div class="promoter-profile-cell">
       ${lines ? `<div>${lines}</div>` : ''}
-      <button class="btn small promoter-profile-action" data-user-promoter-profile="${u._id}">Ver/editar perfil</button>
+      <button class="btn small promoter-profile-action" data-user-promoter-profile="${u._id}">Revisar datos del promotor</button>
     </div>
   `;
 }

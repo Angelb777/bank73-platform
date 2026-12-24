@@ -12,7 +12,7 @@ const requireLegalAcceptance = require('../middleware/legalAcceptance');
 const { hashPassword, isHashedPassword, verifyPassword } = require('../utils/passwords');
 const audit = require('../utils/audit');
 const { assignedTenantList, activeAvaluatorBankTenants, tenantKeyFromBankName } = require('../utils/tenants');
-const { sanitizePromoterProfile } = require('../utils/promoterProfile');
+const { sanitizePromoterProfile, promoterVerificationReadiness } = require('../utils/promoterProfile');
 const { syncPromoterCompaniesToProjects, assertReferencedCompaniesPreserved } = require('../services/promoterCompanySync');
 const { loadLegalBundle } = require('../services/legalDocuments');
 
@@ -289,8 +289,16 @@ if (!allowedRequested.includes(requested)) {
       bankTenantKey: requested === 'bank' ? tenantKeyFromBankName(bankName) : ''
     };
 
-    if (requested === 'promoter' && (req.body?.promoterProfile || req.body?.perfilPromotor)) {
-      userPayload.promoterProfile = sanitizePromoterProfile(req.body.promoterProfile || req.body.perfilPromotor, { requireAny: true });
+    if (requested === 'promoter') {
+      userPayload.promoterProfile = sanitizePromoterProfile(req.body?.promoterProfile || req.body?.perfilPromotor || {}, { requireAny: true });
+      const readiness = promoterVerificationReadiness(userPayload.promoterProfile || {});
+      if (!readiness.ready) {
+        return res.status(400).json({
+          error: `Completa los datos obligatorios del promotor: ${readiness.missing.map(item => item.label).join(', ')}.`,
+          code: 'promoter_verification_data_incomplete',
+          missingFields: readiness.missing
+        });
+      }
     }
 
     const tenant = req.tenantKey
