@@ -36,14 +36,14 @@
         <label>Contraseña</label>
         <div class="input-with-action">
           <input type="password" id="password" placeholder="12 caracteres como mínimo" minlength="12" autocomplete="new-password" aria-describedby="passwordHelp" title="La contraseña debe tener al menos 12 caracteres" required />
-          <button type="button" class="ghost small" id="togglePwd" aria-label="Mostrar contraseña">👁️</button>
+          <button type="button" class="ghost small password-visibility-toggle" id="togglePwd" aria-label="Mostrar contraseña">👁️</button>
         </div>
         <p id="passwordHelp" class="small muted">Usa al menos 12 caracteres.</p>
 
         <label for="passwordConfirmation">Confirmar contraseña</label>
         <div class="input-with-action">
           <input type="password" id="passwordConfirmation" placeholder="Repite tu contraseña" minlength="12" autocomplete="new-password" aria-describedby="passwordMatchHelp" required />
-          <button type="button" class="ghost small" id="togglePasswordConfirmation" aria-label="Mostrar confirmación de contraseña">👁️</button>
+          <button type="button" class="ghost small password-visibility-toggle" id="togglePasswordConfirmation" aria-label="Mostrar confirmación de contraseña">👁️</button>
         </div>
         <p id="passwordMatchHelp" class="small muted" aria-live="polite">Las dos contraseñas deben coincidir.</p>
 
@@ -63,7 +63,8 @@
         <section id="promoterProfileWrap" class="register-promoter-profile" hidden>
           <div class="register-promoter-heading">
             <h3>Datos de la promotora</h3>
-            <p class="small muted">El administrador revisará esta información antes de verificar tu cuenta. Podrás editarla posteriormente desde tu perfil.</p>
+            <p class="small muted">Introduce los datos de tu sociedad principal. El administrador revisará esta información antes de verificar tu cuenta.</p>
+            <p class="small muted">Una vez verificada, podrás editarla y añadir otras sociedades desde tu perfil de promotora en Portfolio.</p>
           </div>
 
           <div class="register-promoter-grid">

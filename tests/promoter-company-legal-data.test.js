@@ -112,6 +112,9 @@ test('el registro solicita el perfil legal y el administrador puede revisarlo an
   assert.match(registerHtml, /id="promoterProfileWrap"/);
   assert.match(registerHtml, /id="promoterLegalRepresentativeName"/);
   assert.match(registerHtml, /id="promoterOperationNotice"/);
+  assert.match(registerHtml, /datos de tu sociedad principal/i);
+  assert.match(registerHtml, /añadir otras sociedades desde tu perfil de promotora/i);
+  assert.equal((registerHtml.match(/password-visibility-toggle/g) || []).length, 2);
   assert.match(registerJs, /collectPromoterProfile/);
   assert.match(registerJs, /promoterProfile: roleReq === 'promoter'/);
   assert.match(dashboard, /Revisar datos del promotor/);

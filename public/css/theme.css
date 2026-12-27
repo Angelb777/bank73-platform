@@ -1114,7 +1114,7 @@ button.danger { background: var(--danger); color: #fff; }
   box-sizing: border-box;
 }
 
-.input-with-action #togglePwd {
+.input-with-action .password-visibility-toggle {
   position: absolute;
   right: 0.5rem;
   top: 50%;
