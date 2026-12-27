@@ -557,6 +557,7 @@
   let portfolioEditorBoundary = null;
   let portfolioEditorDrawing = false;
   let portfolioEditorProject = null;
+  let portfolioEditorSavedBoundary = null;
 
   const projectEditorTypes = [
     'Residencial unifamiliar', 'Viviendas adosadas (dúplex)', 'Edificio de apartamentos',
@@ -708,6 +709,9 @@
   }
 
   function portfolioEditorBoundaryGeoJson() {
+    // No borres el perímetro existente al guardar otros campos si Maps no ha
+    // podido arrancar (por ejemplo, por una clave ausente en producción).
+    if (!portfolioEditorMap) return portfolioEditorSavedBoundary;
     const points = portfolioEditorBoundaryPath();
     if (points.length < 3) return null;
     const ring = points.map(point => [point.lng(), point.lat()]);
@@ -798,11 +802,12 @@
   async function initializePortfolioEditorMap(project = {}) {
     const mapElement = document.getElementById('portfolioEditMap');
     if (!mapElement) return;
+    portfolioEditorSavedBoundary = project.parentParcelBoundary || null;
     try {
       if (!portfolioEditorMap) {
         const config = await API.get('/api/projects/config/maps');
         const apiKey = String(config?.googleMapsBrowserApiKey || '').trim();
-        if (!apiKey) throw new Error('Google Maps pendiente de configuración');
+        if (!apiKey) throw new Error('Falta GOOGLE_MAPS_BROWSER_API_KEY en el entorno del servidor público');
         await loadBank73GoogleMaps(apiKey);
         mapElement.textContent = '';
         portfolioEditorMap = new google.maps.Map(mapElement, { center: PANAMA_MAP_CENTER, zoom: 8, mapTypeControl: false, streetViewControl: false });
@@ -849,7 +854,8 @@
       setTimeout(() => google.maps.event.trigger(portfolioEditorMap, 'resize'), 0);
     } catch (error) {
       console.error('[Portfolio project editor map]', error);
-      mapElement.textContent = 'No se pudo cargar Google Maps. La dirección sigue siendo editable.';
+      mapElement.textContent = `${error.message || 'No se pudo cargar Google Maps'}. La dirección sigue siendo editable y el perímetro actual se conservará.`;
+      updatePortfolioEditorBoundaryControls('Mapa no disponible; el perímetro guardado se conservará.');
     }
   }
 
@@ -901,8 +907,10 @@
     const saveButton = document.getElementById('portfolioEditSave');
     saveButton.disabled = true;
     try {
-      const lat = Number(document.getElementById('portfolioEditLat')?.value);
-      const lng = Number(document.getElementById('portfolioEditLng')?.value);
+      const latRaw = document.getElementById('portfolioEditLat')?.value?.trim() || '';
+      const lngRaw = document.getElementById('portfolioEditLng')?.value?.trim() || '';
+      const lat = latRaw === '' ? null : Number(latRaw);
+      const lng = lngRaw === '' ? null : Number(lngRaw);
       const existingLegal = project.legalData || {};
       const payload = {
         name,
@@ -1401,7 +1409,7 @@
       const apiKey = String(config?.googleMapsBrowserApiKey || '').trim();
       if (!apiKey) {
         mapElement.textContent = 'Google Maps pendiente de configuración. Puedes introducir la dirección manualmente.';
-        setCreateLocationMessage('Configura GOOGLE_MAPS_BROWSER_API_KEY para activar el buscador y el mapa.', { error: true });
+        setCreateLocationMessage('Falta GOOGLE_MAPS_BROWSER_API_KEY en el entorno del servidor público.', { error: true });
         return;
       }
       await loadBank73GoogleMaps(apiKey);

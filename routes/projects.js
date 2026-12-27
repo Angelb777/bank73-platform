@@ -1789,7 +1789,15 @@ router.get('/portfolio', async (req, res) => {
 // La clave de navegador es pública por diseño. Debe estar restringida en
 // Google Cloud a los dominios de Bank73 y a Maps JavaScript/Places.
 router.get('/config/maps', (_req, res) => {
-  res.json({ googleMapsBrowserApiKey: String(process.env.GOOGLE_MAPS_BROWSER_API_KEY || '').trim() });
+  const rawKey = String(process.env.GOOGLE_MAPS_BROWSER_API_KEY || '').trim();
+  // Algunos paneles de despliegue conservan las comillas introducidas en el
+  // valor. En ese caso Google recibe una clave diferente y la rechaza.
+  const googleMapsBrowserApiKey = rawKey.replace(/^(['"])(.*)\1$/, '$2').trim();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    googleMapsBrowserApiKey,
+    configured: Boolean(googleMapsBrowserApiKey)
+  });
 });
 
 router.get('/catalogs/trusts', async (req, res) => {

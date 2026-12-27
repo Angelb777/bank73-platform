@@ -126,3 +126,18 @@ test('creation UI sends new general data and initializes Google Maps from protec
   assert.match(routes, /GOOGLE_MAPS_BROWSER_API_KEY/);
   assert.match(routes, /router\.get\('\/config\/maps'/);
 });
+
+test('project title opens the general editor with description and map without losing a saved boundary', () => {
+  const projectJs = read('public/js/project.js');
+  const portfolioJs = read('public/js/portfolio.js');
+  const css = read('public/css/project-unified.css');
+
+  assert.match(projectJs, /unifiedAppbarProjectName/);
+  assert.match(projectJs, /openProjectGeneralEditor/);
+  assert.match(projectJs, /id="projectGeneralDescription"/);
+  assert.match(projectJs, /id="projectGeneralMap"/);
+  assert.match(projectJs, /parentParcelBoundary: projectGeneralBoundaryGeoJson\(\)/);
+  assert.match(projectJs, /if \(!projectGeneralMap\) return projectGeneralSavedBoundary/);
+  assert.match(portfolioJs, /if \(!portfolioEditorMap\) return portfolioEditorSavedBoundary/);
+  assert.match(css, /\.project-general-editor/);
+});

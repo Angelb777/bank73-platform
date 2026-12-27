@@ -5272,6 +5272,330 @@ function isChecklistActive(cl) {
     window.__COMMERCIAL_LOCKED = false;
     if (reviewBanner) reviewBanner.style.display = 'none';
   }
+
+  const PROJECT_GENERAL_TYPES = [
+    'Residencial unifamiliar', 'Viviendas adosadas (dúplex)', 'Edificio de apartamentos',
+    'Comercial', 'Mixto', 'Residencial vertical PH', 'Residencial horizontal',
+    'Lotes unifamiliares', 'Lotes, adosados y dúplex PH', 'Otro'
+  ];
+  const PROJECT_GENERAL_MAP_CENTER = { lat: 8.9824, lng: -79.5199 };
+  let projectGeneralMap = null;
+  let projectGeneralMarker = null;
+  let projectGeneralGeocoder = null;
+  let projectGeneralAutocomplete = null;
+  let projectGeneralBoundary = null;
+  let projectGeneralDrawing = false;
+  let projectGeneralSavedBoundary = null;
+
+  function projectGeneralAddressComponent(components, ...types) {
+    for (const type of types) {
+      const component = (components || []).find(item => (item.types || []).includes(type));
+      if (component) return component.long_name || component.longText || component.short_name || component.shortText || '';
+    }
+    return '';
+  }
+
+  function ensureProjectGeneralEditor() {
+    if (document.getElementById('projectGeneralEditorBackdrop')) return;
+    const backdrop = document.createElement('div');
+    backdrop.id = 'projectGeneralEditorBackdrop';
+    backdrop.className = 'modal-backdrop project-general-editor-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal project-general-editor" role="dialog" aria-modal="true" aria-labelledby="projectGeneralEditorTitle">
+        <div class="project-general-editor-head">
+          <div><h3 id="projectGeneralEditorTitle">Editar proyecto</h3><p>La descripción y la información general también se muestran aquí.</p></div>
+          <button type="button" class="project-general-editor-close" data-close-project-general aria-label="Cerrar">×</button>
+        </div>
+        <div class="project-general-editor-body">
+          <section class="project-general-editor-section">
+            <h4>Datos generales</h4>
+            <div class="project-general-editor-grid">
+              <label>Nombre<input id="projectGeneralName" maxlength="200"></label>
+              <label>Estado<select id="projectGeneralStatus"><option value="EN_CURSO">EN_CURSO</option><option value="PAUSADO">PAUSADO</option><option value="FINALIZADO">FINALIZADO</option></select></label>
+              <label>Tipo de proyecto<select id="projectGeneralType"><option value="">No definido</option>${PROJECT_GENERAL_TYPES.map(type => `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`).join('')}</select></label>
+              <label>Origen del activo<select id="projectGeneralOrigin"><option value="new">Proyecto nuevo</option><option value="repossessed">Activo reposeído</option></select></label>
+              <label>Régimen de propiedad<select id="projectGeneralRegime"><option value="">No definido</option><option value="horizontal_property">Propiedad Horizontal (PH)</option><option value="individual_without_association">Finca individual sin Asociación</option><option value="individual_with_residents_association">Finca individual con Asociación de Residentes</option><option value="undetermined">Pendiente de definir</option></select></label>
+              <label class="wide">Descripción<textarea id="projectGeneralDescription" rows="5" maxlength="20000" placeholder="Resumen y descripción del proyecto"></textarea></label>
+            </div>
+          </section>
+          <section class="project-general-editor-section">
+            <h4>Ubicación</h4>
+            <div class="project-general-editor-grid">
+              <label class="wide">Buscar otra dirección<div id="projectGeneralAutocompleteHost"></div><input id="projectGeneralLocation" placeholder="Dirección completa"></label>
+              <label>Provincia<input id="projectGeneralProvince"></label>
+              <label>Distrito<input id="projectGeneralDistrict"></label>
+              <label>Corregimiento<input id="projectGeneralCorregimiento"></label>
+              <input id="projectGeneralCity" type="hidden"><input id="projectGeneralPlaceId" type="hidden"><input id="projectGeneralLat" type="hidden"><input id="projectGeneralLng" type="hidden">
+              <div id="projectGeneralMap" class="project-general-editor-map">Cargando mapa…</div>
+              <div class="project-general-editor-map-tools">
+                <button id="projectGeneralDrawBoundary" class="btn btn-ghost" type="button">Dibujar finca madre</button>
+                <button id="projectGeneralFinishBoundary" class="btn" type="button" disabled>Finalizar perímetro</button>
+                <button id="projectGeneralClearBoundary" class="btn btn-ghost" type="button" disabled>Eliminar perímetro</button>
+                <span id="projectGeneralMapStatus" class="small muted">La dirección y el perímetro se pueden modificar.</span>
+              </div>
+            </div>
+          </section>
+          <section class="project-general-editor-section project-general-legal-summary">
+            <h4>Sociedad y datos legales</h4>
+            <p id="projectGeneralLegalSummary" class="muted"></p>
+            <small>Los datos corporativos se gestionan desde Mi cuenta.</small>
+          </section>
+        </div>
+        <div class="project-general-editor-footer">
+          <button class="btn btn-ghost" type="button" data-close-project-general>Cancelar</button>
+          <button id="projectGeneralSave" class="btn" type="button">Guardar cambios</button>
+        </div>
+      </div>`;
+    document.body.appendChild(backdrop);
+    const close = () => { backdrop.style.display = 'none'; };
+    backdrop.addEventListener('click', event => {
+      if (event.target === backdrop || event.target.closest('[data-close-project-general]')) close();
+    });
+    document.getElementById('projectGeneralDrawBoundary')?.addEventListener('click', startProjectGeneralBoundary);
+    document.getElementById('projectGeneralFinishBoundary')?.addEventListener('click', finishProjectGeneralBoundary);
+    document.getElementById('projectGeneralClearBoundary')?.addEventListener('click', clearProjectGeneralBoundary);
+    document.getElementById('projectGeneralSave')?.addEventListener('click', saveProjectGeneralEditor);
+  }
+
+  function projectGeneralBoundaryPath() {
+    return projectGeneralBoundary?.getPath?.().getArray?.() || [];
+  }
+
+  function projectGeneralBoundaryGeoJson() {
+    if (!projectGeneralMap) return projectGeneralSavedBoundary;
+    const points = projectGeneralBoundaryPath();
+    if (points.length < 3) return null;
+    const ring = points.map(point => [point.lng(), point.lat()]);
+    ring.push([...ring[0]]);
+    return { type: 'Polygon', coordinates: [ring] };
+  }
+
+  function updateProjectGeneralBoundaryControls(message = '') {
+    const count = projectGeneralBoundaryPath().length;
+    const draw = document.getElementById('projectGeneralDrawBoundary');
+    const finish = document.getElementById('projectGeneralFinishBoundary');
+    const clear = document.getElementById('projectGeneralClearBoundary');
+    if (draw) draw.textContent = projectGeneralDrawing ? 'Dibujando…' : (count ? 'Redibujar finca madre' : 'Dibujar finca madre');
+    if (finish) finish.disabled = !projectGeneralDrawing || count < 3;
+    if (clear) clear.disabled = !count;
+    const status = document.getElementById('projectGeneralMapStatus');
+    if (status) status.textContent = message || (count >= 3 ? `Perímetro definido con ${count} vértices.` : projectGeneralDrawing ? `Marca al menos tres vértices (${count}/3).` : 'La dirección y el perímetro se pueden modificar.');
+  }
+
+  function clearProjectGeneralBoundary() {
+    projectGeneralBoundary?.setMap(null);
+    projectGeneralBoundary = null;
+    projectGeneralDrawing = false;
+    projectGeneralSavedBoundary = null;
+    updateProjectGeneralBoundaryControls();
+  }
+
+  function ensureProjectGeneralBoundary() {
+    if (projectGeneralBoundary || !projectGeneralMap) return projectGeneralBoundary;
+    projectGeneralBoundary = new google.maps.Polygon({ map: projectGeneralMap, paths: [], editable: true, strokeColor: '#2563eb', strokeWeight: 3, fillColor: '#3b82f6', fillOpacity: .22 });
+    const path = projectGeneralBoundary.getPath();
+    ['insert_at', 'remove_at', 'set_at'].forEach(eventName => path.addListener(eventName, () => updateProjectGeneralBoundaryControls()));
+    return projectGeneralBoundary;
+  }
+
+  function startProjectGeneralBoundary() {
+    clearProjectGeneralBoundary();
+    ensureProjectGeneralBoundary();
+    projectGeneralDrawing = true;
+    updateProjectGeneralBoundaryControls('Pulsa sobre el mapa para marcar cada vértice de la finca madre.');
+  }
+
+  function finishProjectGeneralBoundary() {
+    if (projectGeneralBoundaryPath().length < 3) return;
+    projectGeneralDrawing = false;
+    updateProjectGeneralBoundaryControls();
+  }
+
+  function setProjectGeneralCoordinates(position) {
+    const lat = typeof position?.lat === 'function' ? position.lat() : Number(position?.lat);
+    const lng = typeof position?.lng === 'function' ? position.lng() : Number(position?.lng);
+    document.getElementById('projectGeneralLat').value = Number.isFinite(lat) ? String(lat) : '';
+    document.getElementById('projectGeneralLng').value = Number.isFinite(lng) ? String(lng) : '';
+    if (Number.isFinite(lat) && Number.isFinite(lng) && projectGeneralMarker) {
+      projectGeneralMarker.setPosition({ lat, lng });
+      projectGeneralMarker.setVisible(true);
+    }
+  }
+
+  function applyProjectGeneralPlace(place, { keepViewport = false } = {}) {
+    const components = place?.address_components || place?.addressComponents || [];
+    const address = String(place?.formatted_address || place?.formattedAddress || place?.displayName || '').trim();
+    if (address) document.getElementById('projectGeneralLocation').value = address;
+    document.getElementById('projectGeneralProvince').value = projectGeneralAddressComponent(components, 'administrative_area_level_1');
+    document.getElementById('projectGeneralDistrict').value = projectGeneralAddressComponent(components, 'administrative_area_level_2');
+    document.getElementById('projectGeneralCorregimiento').value = projectGeneralAddressComponent(components, 'administrative_area_level_3', 'sublocality_level_1', 'locality');
+    document.getElementById('projectGeneralCity').value = projectGeneralAddressComponent(components, 'locality', 'postal_town');
+    document.getElementById('projectGeneralPlaceId').value = String(place?.place_id || place?.id || '');
+    const location = place?.geometry?.location || place?.location;
+    const viewport = place?.geometry?.viewport || place?.viewport;
+    if (!location) return;
+    setProjectGeneralCoordinates(location);
+    if (!keepViewport && viewport) projectGeneralMap?.fitBounds(viewport);
+    else { projectGeneralMap?.panTo(location); projectGeneralMap?.setZoom(17); }
+  }
+
+  async function reverseGeocodeProjectGeneral(position) {
+    setProjectGeneralCoordinates(position);
+    if (!projectGeneralGeocoder) return;
+    try {
+      const { results } = await projectGeneralGeocoder.geocode({ location: position });
+      if (results?.[0]) applyProjectGeneralPlace(results[0], { keepViewport: true });
+    } catch (error) {
+      console.warn('No se pudo completar la dirección del proyecto', error);
+    }
+  }
+
+  function loadProjectGeneralGoogleMaps(apiKey) {
+    if (window.google?.maps?.importLibrary) return Promise.resolve(window.google.maps);
+    if (window.__bank73GoogleMapsPromise) return window.__bank73GoogleMapsPromise;
+    window.__bank73GoogleMapsPromise = new Promise((resolve, reject) => {
+      const callbackName = '__bank73GoogleMapsReady';
+      const previousAuthFailure = window.gm_authFailure;
+      window.gm_authFailure = () => {
+        window.__bank73GoogleMapsPromise = null;
+        reject(new Error('Google Maps rechazó la clave: revisa facturación y dominios autorizados'));
+        if (typeof previousAuthFailure === 'function') previousAuthFailure();
+      };
+      window[callbackName] = () => { delete window[callbackName]; resolve(window.google.maps); };
+      const script = document.createElement('script');
+      script.async = true;
+      script.defer = true;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=es&region=PA&loading=async&callback=${callbackName}`;
+      script.onerror = () => { window.__bank73GoogleMapsPromise = null; reject(new Error('No se pudo descargar Google Maps')); };
+      document.head.appendChild(script);
+    });
+    return window.__bank73GoogleMapsPromise;
+  }
+
+  async function initializeProjectGeneralMap(project = {}) {
+    const mapElement = document.getElementById('projectGeneralMap');
+    if (!mapElement) return;
+    projectGeneralSavedBoundary = project.parentParcelBoundary || null;
+    try {
+      if (!projectGeneralMap) {
+        const config = await API.get('/api/projects/config/maps');
+        const apiKey = String(config?.googleMapsBrowserApiKey || '').trim();
+        if (!apiKey) throw new Error('Falta GOOGLE_MAPS_BROWSER_API_KEY en el entorno del servidor público');
+        await loadProjectGeneralGoogleMaps(apiKey);
+        mapElement.textContent = '';
+        projectGeneralMap = new google.maps.Map(mapElement, { center: PROJECT_GENERAL_MAP_CENTER, zoom: 8, mapTypeControl: false, streetViewControl: false });
+        projectGeneralMarker = new google.maps.Marker({ map: projectGeneralMap, draggable: true, visible: false });
+        const { Geocoder } = await google.maps.importLibrary('geocoding');
+        projectGeneralGeocoder = new Geocoder();
+        const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+        projectGeneralAutocomplete = new PlaceAutocompleteElement();
+        projectGeneralAutocomplete.placeholder = 'Buscar otra dirección en Panamá';
+        projectGeneralAutocomplete.includedRegionCodes = ['pa'];
+        document.getElementById('projectGeneralAutocompleteHost')?.replaceChildren(projectGeneralAutocomplete);
+        projectGeneralAutocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
+          const place = placePrediction.toPlace();
+          await place.fetchFields({ fields: ['addressComponents', 'displayName', 'formattedAddress', 'id', 'location', 'viewport'] });
+          applyProjectGeneralPlace(place);
+        });
+        projectGeneralMarker.addListener('dragend', event => reverseGeocodeProjectGeneral(event.latLng));
+        projectGeneralMap.addListener('click', event => {
+          if (projectGeneralDrawing) {
+            ensureProjectGeneralBoundary()?.getPath().push(event.latLng);
+            updateProjectGeneralBoundaryControls();
+          } else reverseGeocodeProjectGeneral(event.latLng);
+        });
+      }
+      projectGeneralBoundary?.setMap(null);
+      projectGeneralBoundary = null;
+      projectGeneralDrawing = false;
+      const bounds = new google.maps.LatLngBounds();
+      const lat = Number(project.coordinates?.lat);
+      const lng = Number(project.coordinates?.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) { setProjectGeneralCoordinates({ lat, lng }); bounds.extend({ lat, lng }); }
+      else projectGeneralMarker?.setVisible(false);
+      const ring = project.parentParcelBoundary?.coordinates?.[0] || [];
+      const path = ring.slice(0, -1).map(point => ({ lat: Number(point[1]), lng: Number(point[0]) })).filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lng));
+      if (path.length >= 3) {
+        projectGeneralBoundary = new google.maps.Polygon({ map: projectGeneralMap, paths: path, editable: true, strokeColor: '#2563eb', strokeWeight: 3, fillColor: '#3b82f6', fillOpacity: .22 });
+        ['insert_at', 'remove_at', 'set_at'].forEach(eventName => projectGeneralBoundary.getPath().addListener(eventName, () => updateProjectGeneralBoundaryControls()));
+        path.forEach(point => bounds.extend(point));
+      }
+      if (!bounds.isEmpty()) projectGeneralMap.fitBounds(bounds, 60);
+      else { projectGeneralMap.setCenter(PROJECT_GENERAL_MAP_CENTER); projectGeneralMap.setZoom(8); }
+      updateProjectGeneralBoundaryControls();
+      setTimeout(() => google.maps.event.trigger(projectGeneralMap, 'resize'), 0);
+    } catch (error) {
+      console.error('[Project general editor map]', error);
+      mapElement.textContent = `${error.message || 'No se pudo cargar Google Maps'}. La dirección sigue siendo editable y el perímetro actual se conservará.`;
+      updateProjectGeneralBoundaryControls('Mapa no disponible; el perímetro guardado se conservará.');
+    }
+  }
+
+  async function openProjectGeneralEditor() {
+    if (!FULL_EDIT_ROLES.includes(myRole) || !state.project) return;
+    ensureProjectGeneralEditor();
+    const project = state.project;
+    const values = {
+      projectGeneralName: project.name || '', projectGeneralStatus: normalizeProjectStatus(project.status),
+      projectGeneralType: project.projectType || project.tipoProyecto || '', projectGeneralOrigin: project.projectOrigin || 'new',
+      projectGeneralRegime: project.propertyRegime || '', projectGeneralDescription: project.description || '',
+      projectGeneralLocation: project.location || project.address || '', projectGeneralProvince: project.province || '',
+      projectGeneralDistrict: project.district || '', projectGeneralCorregimiento: project.corregimiento || '',
+      projectGeneralCity: project.city || '', projectGeneralPlaceId: project.googlePlaceId || '',
+      projectGeneralLat: project.coordinates?.lat ?? '', projectGeneralLng: project.coordinates?.lng ?? ''
+    };
+    Object.entries(values).forEach(([fieldId, value]) => { const field = document.getElementById(fieldId); if (field) field.value = value; });
+    const legal = project.legalData || {};
+    const legalSummary = document.getElementById('projectGeneralLegalSummary');
+    if (legalSummary) legalSummary.textContent = [legal.promoterLegalName, legal.promoterRuc && `RUC ${legal.promoterRuc}`, legal.trustName && `Fideicomiso: ${legal.trustName}`].filter(Boolean).join(' · ') || 'Sin sociedad vinculada.';
+    document.getElementById('projectGeneralEditorBackdrop').style.display = 'flex';
+    await initializeProjectGeneralMap(project);
+  }
+
+  async function saveProjectGeneralEditor() {
+    const saveButton = document.getElementById('projectGeneralSave');
+    const name = document.getElementById('projectGeneralName')?.value.trim();
+    if (!name) return alert('El nombre del proyecto es obligatorio.');
+    const latRaw = document.getElementById('projectGeneralLat')?.value?.trim() || '';
+    const lngRaw = document.getElementById('projectGeneralLng')?.value?.trim() || '';
+    const lat = latRaw === '' ? null : Number(latRaw);
+    const lng = lngRaw === '' ? null : Number(lngRaw);
+    const payload = {
+      name,
+      description: document.getElementById('projectGeneralDescription')?.value.trim() || '',
+      status: document.getElementById('projectGeneralStatus')?.value || 'EN_CURSO',
+      projectType: document.getElementById('projectGeneralType')?.value || '',
+      projectOrigin: document.getElementById('projectGeneralOrigin')?.value || 'new',
+      propertyRegime: document.getElementById('projectGeneralRegime')?.value || '',
+      location: {
+        text: document.getElementById('projectGeneralLocation')?.value.trim() || '',
+        address: document.getElementById('projectGeneralLocation')?.value.trim() || '',
+        province: document.getElementById('projectGeneralProvince')?.value.trim() || '',
+        district: document.getElementById('projectGeneralDistrict')?.value.trim() || '',
+        corregimiento: document.getElementById('projectGeneralCorregimiento')?.value.trim() || '',
+        city: document.getElementById('projectGeneralCity')?.value.trim() || '',
+        googlePlaceId: document.getElementById('projectGeneralPlaceId')?.value.trim() || '',
+        coordinates: { lat: Number.isFinite(lat) ? lat : null, lng: Number.isFinite(lng) ? lng : null }
+      },
+      parentParcelBoundary: projectGeneralBoundaryGeoJson()
+    };
+    saveButton.disabled = true;
+    try {
+      await API.put(`/api/projects/${encodeURIComponent(id)}`, payload);
+      await loadProject();
+      const unifiedTitle = document.getElementById('unifiedAppbarProjectName');
+      if (unifiedTitle) {
+        unifiedTitle.textContent = state.project?.name || 'Proyecto';
+        unifiedTitle.dataset.description = state.project?.description || 'Sin descripción';
+        unifiedTitle.setAttribute('aria-label', `${unifiedTitle.textContent}. ${unifiedTitle.dataset.description}`);
+      }
+      document.getElementById('projectGeneralEditorBackdrop').style.display = 'none';
+    } catch (error) {
+      alert(error.message || 'No se pudo guardar el proyecto.');
+    } finally {
+      saveButton.disabled = false;
+    }
+  }
   }
 
   function openProjectCoverManager() {
@@ -20605,6 +20929,18 @@ if (myRole === 'tecnico') {
 }
 exposeUnifiedWorkspace();
 await window.initializeUnifiedProjectWorkspace?.(window.BANK73_PROJECT_WORKSPACE);
+const unifiedProjectTitle = document.getElementById('unifiedAppbarProjectName');
+if (unifiedProjectTitle && FULL_EDIT_ROLES.includes(myRole)) {
+  unifiedProjectTitle.classList.add('is-editable');
+  unifiedProjectTitle.title = 'Editar información general del proyecto';
+  unifiedProjectTitle.setAttribute('role', 'button');
+  unifiedProjectTitle.addEventListener('click', openProjectGeneralEditor);
+  unifiedProjectTitle.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    openProjectGeneralEditor();
+  });
+}
 } finally {
   finishInitialProjectLoad();
 }
