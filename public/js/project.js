@@ -5509,8 +5509,10 @@ function isChecklistActive(cl) {
       projectGeneralBoundary = null;
       projectGeneralDrawing = false;
       const bounds = new google.maps.LatLngBounds();
-      const lat = Number(project.coordinates?.lat);
-      const lng = Number(project.coordinates?.lng);
+      const savedLat = project.coordinates?.lat;
+      const savedLng = project.coordinates?.lng;
+      const lat = savedLat === null || savedLat === undefined || savedLat === '' ? NaN : Number(savedLat);
+      const lng = savedLng === null || savedLng === undefined || savedLng === '' ? NaN : Number(savedLng);
       if (Number.isFinite(lat) && Number.isFinite(lng)) { setProjectGeneralCoordinates({ lat, lng }); bounds.extend({ lat, lng }); }
       else projectGeneralMarker?.setVisible(false);
       const ring = project.parentParcelBoundary?.coordinates?.[0] || [];

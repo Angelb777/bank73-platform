@@ -107,6 +107,11 @@ test('creation UI sends new general data and initializes Google Maps from protec
   assert.match(html, /id="pDrawParcelBoundary"/);
   assert.match(js, /parentParcelBoundary/);
   assert.match(js, /new google\.maps\.Polygon/);
+  assert.match(js, /pLocationProvince: googleAddressComponent/);
+  assert.match(js, /pLocationDistrict: googleAddressComponent/);
+  assert.match(js, /pLocationCorregimiento: googleAddressComponent/);
+  assert.match(js, /addressInput\.hidden = false/);
+  assert.doesNotMatch(js, /addressInput\.hidden = true/);
   assert.match(routes, /sanitizeParentParcelBoundary/);
   assert.match(html, /id="td-parentParcelNumber"/);
   assert.match(html, /id="td-parentParcelOwner"/);

@@ -834,8 +834,10 @@
       }
       clearPortfolioEditorBoundary();
       const bounds = new google.maps.LatLngBounds();
-      const lat = Number(project.coordinates?.lat);
-      const lng = Number(project.coordinates?.lng);
+      const savedLat = project.coordinates?.lat;
+      const savedLng = project.coordinates?.lng;
+      const lat = savedLat === null || savedLat === undefined || savedLat === '' ? NaN : Number(savedLat);
+      const lng = savedLng === null || savedLng === undefined || savedLng === '' ? NaN : Number(savedLng);
       if (Number.isFinite(lat) && Number.isFinite(lng)) {
         setPortfolioEditorCoordinates({ lat, lng });
         bounds.extend({ lat, lng });
@@ -1206,7 +1208,6 @@
   let createLocationGeocoder = null;
   let createParcelPolygon = null;
   let createParcelDrawing = false;
-  let suppressCreateLocationInput = false;
   const PANAMA_MAP_CENTER = { lat: 8.9824, lng: -79.5199 };
   let createTrustCatalogLoaded = false;
 
@@ -1315,7 +1316,6 @@
     const components = place.address_components || place.addressComponents || [];
     const formattedAddress = String(place.formatted_address || place.formattedAddress || place.displayName || place.name || '').trim();
     const input = document.getElementById('pLocation');
-    suppressCreateLocationInput = true;
     if (input && formattedAddress) {
       input.value = formattedAddress;
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1331,8 +1331,6 @@
       const field = document.getElementById(id);
       if (field) field.value = value;
     });
-    suppressCreateLocationInput = false;
-
     const location = place.geometry?.location || place.location;
     const viewport = place.geometry?.viewport || place.viewport;
     if (location) {
@@ -1430,7 +1428,10 @@
       createLocationAutocomplete.placeholder = 'Busca una dirección en Panamá';
       createLocationAutocomplete.includedRegionCodes = ['pa'];
       autocompleteHost.replaceChildren(createLocationAutocomplete);
-      addressInput.hidden = true;
+      // El buscador propone lugares, pero este es el valor final que se guarda.
+      // Debe seguir visible para poder corregir la dirección manualmente.
+      addressInput.hidden = false;
+      addressInput.placeholder = 'Dirección completa (editable después de seleccionar)';
       createLocationAutocomplete.addEventListener('gmp-select', async ({ placePrediction }) => {
         try {
           const place = placePrediction.toPlace();
@@ -4334,13 +4335,8 @@
     updateCreateUnitsReconciliation();
   });
   document.getElementById('pLocation')?.addEventListener('input', () => {
-    if (!suppressCreateLocationInput) {
-      ['pLocationLat', 'pLocationLng', 'pLocationCity', 'pLocationPlaceId'].forEach(id => {
-        const field = document.getElementById(id);
-        if (field) field.value = '';
-      });
-      createLocationMarker?.setVisible(false);
-    }
+    // Corregir el texto de la dirección no invalida el punto seleccionado:
+    // conserva coordenadas, placeId y marcador, igual que los editores.
     createHousingModels?.querySelectorAll('[data-create-model-row]').forEach(row => syncCreateUnitsPreview(row));
   });
   createFinancePhases?.addEventListener('click', event => {
