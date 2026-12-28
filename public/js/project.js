@@ -5257,20 +5257,21 @@ function isChecklistActive(cl) {
     if (projectTypeText) projectTypeText.textContent = `Tipo de proyecto: ${p.projectType || p.tipoProyecto || 'No definido'}`;
     renderProjectCover(p);
     renderProjectHeaderKpis(p);
-      // ROLE-SEP: control de publicación y UI para commercial
-  const pub = String(
-    p.publishStatus || p.publicationStatus || p.pubStatus || p.statusPublicacion || p.statusPublish || ''
-  ).toLowerCase();
-  const isApproved = (pub === 'approved');
+    // ROLE-SEP: control de publicación y UI para commercial
+    const pub = String(
+      p.publishStatus || p.publicationStatus || p.pubStatus || p.statusPublicacion || p.statusPublish || ''
+    ).toLowerCase();
+    const isApproved = (pub === 'approved');
 
-  if (myRole === 'commercial') {
-    window.__COMMERCIAL_LOCKED = !isApproved;
-    if (reviewBanner) {
-      reviewBanner.style.display = window.__COMMERCIAL_LOCKED ? '' : 'none';
+    if (myRole === 'commercial') {
+      window.__COMMERCIAL_LOCKED = !isApproved;
+      if (reviewBanner) {
+        reviewBanner.style.display = window.__COMMERCIAL_LOCKED ? '' : 'none';
+      }
+    } else {
+      window.__COMMERCIAL_LOCKED = false;
+      if (reviewBanner) reviewBanner.style.display = 'none';
     }
-  } else {
-    window.__COMMERCIAL_LOCKED = false;
-    if (reviewBanner) reviewBanner.style.display = 'none';
   }
 
   const PROJECT_GENERAL_TYPES = [
@@ -5598,8 +5599,6 @@ function isChecklistActive(cl) {
       saveButton.disabled = false;
     }
   }
-  }
-
   function openProjectCoverManager() {
     const path = String(state.project?.coverImage?.path || '');
     openModal('Portada', `

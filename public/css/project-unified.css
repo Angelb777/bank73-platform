@@ -157,12 +157,11 @@ body.light-theme .unified-workspace .commercial-folder-body>.empty{color:#475569
 /* Appbar: nombre contextual + accesos circulares. */
 body.project-unified-ready .topbar{position:sticky}
 .topbar .brand{display:flex;align-items:center;gap:12px;min-width:0}
-.unified-project-name{position:absolute;left:50%;top:50%;z-index:2;display:block;max-width:min(34vw,520px);padding:7px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f8fafc;font-weight:850;cursor:help;transform:translate(-50%,-50%)}
+.unified-project-name{position:absolute;left:50%;top:50%;z-index:2;display:block;max-width:min(34vw,520px);padding:7px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f8fafc;font-size:1.2rem;font-weight:850;letter-spacing:-.015em;cursor:help;transform:translate(-50%,-50%)}
 .unified-project-name::after{content:attr(data-description);position:absolute;left:50%;top:calc(100% + 10px);z-index:15000;width:max-content;max-width:420px;padding:9px 11px;border:1px solid rgba(148,163,184,.25);border-radius:10px;background:#0f172a;color:#e5edf7;box-shadow:0 14px 35px rgba(0,0,0,.35);font-size:.75rem;font-weight:500;line-height:1.35;white-space:normal;opacity:0;pointer-events:none;transform:translate(-50%,-4px);transition:.15s ease}
 .unified-project-name:hover,.unified-project-name:focus-visible{overflow:visible;outline:none}
 .unified-project-name:hover::after,.unified-project-name:focus-visible::after{opacity:1;transform:translate(-50%,0)}
 .unified-project-name.is-editable{cursor:pointer}
-.unified-project-name.is-editable::before{content:"✎";display:inline-block;margin-right:7px;color:#60a5fa;font-size:.78rem}
 body.light-theme .unified-project-name{color:#172033}
 
 /* Editor de información general abierto desde el título del proyecto. */
@@ -178,6 +177,21 @@ body.light-theme .unified-project-name{color:#172033}
 .project-general-editor-grid input,.project-general-editor-grid select,.project-general-editor-grid textarea{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #334b61;border-radius:10px;background:#10263a;color:#f1f5f9;font:inherit}.project-general-editor-grid textarea{resize:vertical}
 .project-general-editor-grid input:focus,.project-general-editor-grid select:focus,.project-general-editor-grid textarea:focus{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(59,130,246,.16);outline:none}
 .project-general-editor-map{grid-column:1/-1;height:310px;overflow:hidden;border-radius:12px;background:#dbeafe;color:#1e293b}.project-general-editor-map-tools{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.project-general-legal-summary p{margin:0 0 8px}
+body:not(.light-theme) .modal.project-general-editor{background:#0b1b2b!important;color:#e5edf7!important;border-color:#26394b!important;color-scheme:dark}
+body:not(.light-theme) .project-general-editor-head,body:not(.light-theme) .project-general-editor-footer{background:#0d2032!important;color:#e5edf7!important;border-color:#26394b!important}
+body:not(.light-theme) .project-general-editor-head h3,body:not(.light-theme) .project-general-editor-section h4{color:#f8fafc!important}
+body:not(.light-theme) .project-general-editor-head p,body:not(.light-theme) .project-general-editor .muted,body:not(.light-theme) .project-general-editor small{color:#9fb0c4!important}
+body:not(.light-theme) .project-general-editor-close{background:#10263a!important;color:#e5edf7!important;border-color:#38516a!important}
+body:not(.light-theme) .project-general-editor-close:hover{background:#17334d!important;border-color:#60a5fa!important}
+body:not(.light-theme) .project-general-editor-body{background:#091827!important;color:#e5edf7!important}
+body:not(.light-theme) .project-general-editor-section{background:#0d2032!important;color:#e5edf7!important;border-color:#294158!important;box-shadow:0 8px 22px rgba(2,6,23,.16)}
+body:not(.light-theme) .project-general-editor-grid label{color:#cbd5e1!important}
+body:not(.light-theme) .project-general-editor-grid input,body:not(.light-theme) .project-general-editor-grid select,body:not(.light-theme) .project-general-editor-grid textarea{background:#10263a!important;color:#f8fafc!important;border-color:#38516a!important;color-scheme:dark}
+body:not(.light-theme) .project-general-editor-grid input::placeholder,body:not(.light-theme) .project-general-editor-grid textarea::placeholder{color:#8093aa!important}
+body:not(.light-theme) .project-general-editor-grid input:focus,body:not(.light-theme) .project-general-editor-grid select:focus,body:not(.light-theme) .project-general-editor-grid textarea:focus{border-color:#60a5fa!important;box-shadow:0 0 0 3px rgba(59,130,246,.2)!important}
+body:not(.light-theme) .project-general-editor .btn{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important}
+body:not(.light-theme) .project-general-editor .btn.btn-ghost{background:#10263a!important;color:#dbeafe!important;border-color:#38516a!important}
+body:not(.light-theme) .project-general-editor .btn:hover{filter:brightness(1.1)}
 body.light-theme .project-general-editor{background:#fff!important;color:#0f172a}.light-theme .project-general-editor-head,.light-theme .project-general-editor-footer{background:#fff;border-color:#dbe3ee}.light-theme .project-general-editor-body{background:#f8fafc}.light-theme .project-general-editor-section{background:#fff;border-color:#dbe3ee;box-shadow:0 3px 12px rgba(15,23,42,.035)}.light-theme .project-general-editor-grid label{color:#334155}.light-theme .project-general-editor-grid input,.light-theme .project-general-editor-grid select,.light-theme .project-general-editor-grid textarea{background:#fff;color:#0f172a;border-color:#cbd5e1}
 @media(max-width:720px){.project-general-editor-backdrop{padding:6px}.project-general-editor{width:calc(100vw - 12px)!important;height:calc(100vh - 12px);max-height:calc(100vh - 12px)!important;border-radius:14px!important}.project-general-editor-grid{grid-template-columns:1fr}.project-general-editor-grid .wide,.project-general-editor-map,.project-general-editor-map-tools{grid-column:1}.project-general-editor-body{padding:12px}.project-general-editor-head,.project-general-editor-footer{padding:14px}}
 .unified-appbar-actions{position:relative;display:flex!important;align-items:center;gap:8px!important;flex-wrap:nowrap!important}

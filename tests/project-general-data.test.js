@@ -139,10 +139,14 @@ test('project title opens the general editor with description and map without lo
 
   assert.match(projectJs, /unifiedAppbarProjectName/);
   assert.match(projectJs, /openProjectGeneralEditor/);
+  assert.match(projectJs, /if \(reviewBanner\) reviewBanner\.style\.display = 'none';\s*\}\s*\}\s*const PROJECT_GENERAL_TYPES/);
   assert.match(projectJs, /id="projectGeneralDescription"/);
   assert.match(projectJs, /id="projectGeneralMap"/);
   assert.match(projectJs, /parentParcelBoundary: projectGeneralBoundaryGeoJson\(\)/);
   assert.match(projectJs, /if \(!projectGeneralMap\) return projectGeneralSavedBoundary/);
   assert.match(portfolioJs, /if \(!portfolioEditorMap\) return portfolioEditorSavedBoundary/);
   assert.match(css, /\.project-general-editor/);
+  assert.match(css, /body:not\(\.light-theme\) \.modal\.project-general-editor/);
+  assert.match(css, /body:not\(\.light-theme\) \.project-general-editor-grid input/);
+  assert.doesNotMatch(css, /\.unified-project-name\.is-editable::before/);
 });
