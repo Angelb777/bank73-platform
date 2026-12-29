@@ -13,6 +13,80 @@
   const ref  = params.get('ref'); // 'dashboard' | 'portfolio' | null
   if (!id) { location.href = '/portfolio'; return; }
 
+  // Preferencias locales independientes para las dos vistas de unidades.
+  const unitListColumns = {
+    comercial: [
+      ['estado', 'Estatus', (u, v) => technicalUnitStateLabel(u.estado || 'disponible')],
+      ['precio', 'Precio de venta', (u, v) => v.precioVenta != null && v.precioVenta !== '' ? formatProjectMoney(v.precioVenta) : ''],
+      ['cpp', 'Monto CPP', (u, v) => (v.montoFinanciamientoCPP ?? v.valor) != null ? formatProjectMoney(v.montoFinanciamientoCPP ?? v.valor) : ''],
+      ['banco', 'Banco del cliente', (u, v) => v.banco],
+      ['modelo', 'Modelo de vivienda', u => u.modelo],
+      ['reserva', 'Fecha de reserva', (u, v) => unitListDate(v.fechaReserva)],
+      ['proforma', 'Fecha proforma', (u, v) => unitListDate(v.fechaProforma)],
+      ['entrega', 'Fecha probable de entrega', (u, v) => unitListDate(v.fechaProbableEntrega)],
+      ['cedula', 'Cédula', (u, v) => v.cedula],
+      ['telefono', 'Teléfono', (u, v) => v.celular || v.telefonoResidencial],
+      ['correo', 'Correo', (u, v) => v.correo],
+      ['area', 'Área (m²)', u => u.m2]
+    ],
+    tecnico: [
+      ['obra', 'Estado de obra', (u, v) => v.enConstruccion && !v.estatusConstruccion ? 'En construcción' : technicalConstructionPhase(v.estatusConstruccion, v.avanceConstruccionPct)],
+      ['avance', 'Avance de obra', (u, v) => v.avanceConstruccionPct != null && v.avanceConstruccionPct !== '' ? `${v.avanceConstruccionPct}%` : ''],
+      ['construccion', 'Permiso de construcción', (u, v) => v.permisoConstruccionMunicipal ? 'Sí' : 'No'],
+      ['ocupacion', 'Permiso de ocupación', (u, v) => v.permisoOcupacion ? 'Sí' : 'No'],
+      ['constructora', 'Constructora', (u, v) => v.constructora],
+      ['modelo', 'Modelo de vivienda', u => u.modelo],
+      ['area', 'Área (m²)', u => u.m2],
+      ['estado', 'Estatus comercial', u => technicalUnitStateLabel(u.estado || 'disponible')],
+      ['resolucion', 'Resolución construcción', (u, v) => v.permisoConstruccionNum],
+      ['fechaConstruccion', 'Fecha permiso construcción', (u, v) => unitListDate(v.fechaPermisoConstruccion)],
+      ['fechaOcupacion', 'Fecha permiso ocupación', (u, v) => unitListDate(v.fechaEmisionPermisoOcupacion)],
+      ['banco', 'Banco del cliente', (u, v) => v.banco]
+    ]
+  };
+  function unitListDate(value) {
+    if (!value) return '';
+    const parts = String(value).slice(0, 10).split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(value);
+  }
+  const unitListPreferences = {};
+  function unitListPreference(mode) {
+    if (!unitListPreferences[mode]) {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(`bank73_unit_list_${id}_${mode}`) || '{}') || {}; } catch (_) {}
+      const available = unitListColumns[mode].map(column => column[0]);
+      unitListPreferences[mode] = { view: saved.view === 'list' ? 'list' : 'cards', columns: Array.isArray(saved.columns) ? saved.columns.filter(key => available.includes(key)) : available.slice(0, 6) };
+    }
+    return unitListPreferences[mode];
+  }
+  function setupUnitListToolbar(mode, rerender) {
+    const host = document.getElementById(`${mode}UnitViewToolbar`);
+    if (!host) return;
+    const pref = unitListPreference(mode);
+    host.innerHTML = `<div class="unit-view-switch" role="group" aria-label="Vista de unidades"><button type="button" data-view="cards" aria-pressed="${pref.view === 'cards'}">Tarjetas</button><button type="button" data-view="list" aria-pressed="${pref.view === 'list'}">Lista</button></div><details class="unit-column-picker" ${pref.view === 'list' ? '' : 'hidden'}><summary>Columnas <span>${pref.columns.length}</span></summary><div class="unit-column-options"><p>Unidad y cliente siempre visibles</p>${unitListColumns[mode].map(([key, label]) => `<label><input type="checkbox" value="${key}" ${pref.columns.includes(key) ? 'checked' : ''}> ${label}</label>`).join('')}</div></details>`;
+    const save = () => { try { localStorage.setItem(`bank73_unit_list_${id}_${mode}`, JSON.stringify(pref)); } catch (_) {} };
+    host.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+      if (pref.view === button.dataset.view) return;
+      pref.view = button.dataset.view; save(); setupUnitListToolbar(mode, rerender); rerender();
+    }));
+    host.querySelectorAll('.unit-column-options input').forEach(input => input.addEventListener('change', () => {
+      pref.columns = Array.from(host.querySelectorAll('.unit-column-options input:checked'), item => item.value);
+      host.querySelector('.unit-column-picker summary span').textContent = pref.columns.length;
+      save(); rerender();
+    }));
+  }
+  function renderUnitList(mode, units, sales, selected) {
+    if (!units.length) return '<div class="empty">No hay unidades en esta vista.</div>';
+    const columns = unitListColumns[mode].filter(column => unitListPreference(mode).columns.includes(column[0]));
+    return `<div class="unit-list-scroll"><table class="unit-list-table"><thead><tr><th scope="col"><span class="sr-only">Seleccionar</span></th><th scope="col">Unidad</th><th scope="col">Cliente</th>${columns.map(column => `<th scope="col">${column[1]}</th>`).join('')}</tr></thead><tbody>${units.map(unit => {
+      const sale = sales.get(String(unit._id)) || {};
+      const name = sale.clienteNombre || [sale.primerNombre, sale.segundoNombre, sale.primerApellido, sale.segundoApellido].filter(Boolean).join(' ') || sale.cliente?.nombre || unit.clienteId?.nombre || 'Sin cliente';
+      const unitId = String(unit._id);
+      const attr = mode === 'comercial' ? `data-id="${escapeHtml(unitId)}"` : `data-technical-unit="${escapeHtml(unitId)}"`;
+      return `<tr class="unit-list-row ${selected.has(unitId) ? 'selected' : ''}" ${attr} draggable="true" tabindex="0"><td><label class="sel-wrap"><input type="checkbox" class="sel" aria-label="Seleccionar ${escapeHtml(unitDisplayName(unit))}" ${selected.has(unitId) ? 'checked' : ''}></label></td><td><strong>${escapeHtml(unitDisplayName(unit))}</strong></td><td>${escapeHtml(name)}</td>${columns.map(column => `<td>${escapeHtml(String(column[2](unit, sale) ?? '') || '—')}</td>`).join('')}</tr>`;
+    }).join('')}</tbody></table></div>`;
+  }
+
   function finishInitialProjectLoad() {
     window.scrollTo(0, 0);
     document.body.classList.remove('project-loading');
@@ -14681,7 +14755,7 @@ function selectAllVisible() {
   unitsCache.forEach(u => selected.add(String(u._id)));
 
   // Marca checks + clase selected en UI
-  grid.querySelectorAll('.unit-card').forEach(card => {
+  grid.querySelectorAll('.unit-card, .unit-list-row').forEach(card => {
     card.classList.add('selected');
     const cb = card.querySelector('.sel');
     if (cb) cb.checked = true;
@@ -14694,7 +14768,7 @@ function deselectAllVisible() {
   // Quita del set las visibles
   unitsCache.forEach(u => selected.delete(String(u._id)));
 
-  grid.querySelectorAll('.unit-card').forEach(card => {
+  grid.querySelectorAll('.unit-card, .unit-list-row').forEach(card => {
     card.classList.remove('selected');
     const cb = card.querySelector('.sel');
     if (cb) cb.checked = false;
@@ -15377,7 +15451,7 @@ grid.innerHTML = `
     </div>
 
     <div class="commercial-folder-body">
-      ${unassigned.map(renderUnitCard).join('') || `<div class="empty">Arrastra unidades aquí.</div>`}
+      ${unitListPreference('comercial').view === 'list' ? renderUnitList('comercial', unassigned, ventasMap, selected) : unassigned.map(renderUnitCard).join('') || `<div class="empty">Arrastra unidades aquí.</div>`}
     </div>
   </div>` : ''}
 
@@ -15414,7 +15488,7 @@ grid.innerHTML = `
         </div>
 
         <div class="commercial-folder-body">
-          ${folderUnits.map(renderUnitCard).join('') || `<div class="empty">Arrastra unidades aquí.</div>`}
+          ${unitListPreference('comercial').view === 'list' ? renderUnitList('comercial', folderUnits, ventasMap, selected) : folderUnits.map(renderUnitCard).join('') || `<div class="empty">Arrastra unidades aquí.</div>`}
         </div>
       </div>
     `;
@@ -15429,6 +15503,7 @@ wireCommercialFolders();
 // ----- Eventos de tarjeta / checkbox -----
   }
   window.loadUnits = loadUnits;
+  setupUnitListToolbar('comercial', loadUnits);
 
   function renderUnidadDocsSkeleton(unit) {
   const tag = unitDisplayName(unit);
@@ -15737,7 +15812,7 @@ function renderUnitDocFolderBar(projectId, unitId) {
 }
 
 function wireUnitCards() {
-  Array.from(grid.querySelectorAll('.unit-card')).forEach(el => {
+  Array.from(grid.querySelectorAll('.unit-card, .unit-list-row')).forEach(el => {
     const unitId = el.dataset.id;
 
     el.addEventListener('dragstart', ev => {
@@ -15753,7 +15828,7 @@ function wireUnitCards() {
       ev.dataTransfer.setData('text/plain', unitId);
       ev.dataTransfer.effectAllowed = 'move';
 
-      grid.querySelectorAll('.unit-card').forEach(card => {
+      grid.querySelectorAll('.unit-card, .unit-list-row').forEach(card => {
         if (dragIds.includes(card.dataset.id)) {
           card.classList.add('dragging');
         }
@@ -15761,7 +15836,7 @@ function wireUnitCards() {
     });
 
     el.addEventListener('dragend', () => {
-      grid.querySelectorAll('.unit-card.dragging').forEach(card => {
+      grid.querySelectorAll('.unit-card.dragging, .unit-list-row.dragging').forEach(card => {
         card.classList.remove('dragging');
       });
     });
@@ -15776,6 +15851,7 @@ function wireUnitCards() {
       abrirFichaUnidad(unitId);
     });
 
+    el.addEventListener('keydown', ev => { if (el.classList.contains('unit-list-row') && ev.target === el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); abrirFichaUnidad(unitId); } });
     const cb = el.querySelector('.sel');
 
     if (cb) {
@@ -18890,7 +18966,7 @@ function renderTechnicalUnits() {
     const collapsed = technicalFolderCollapsed(collapseKey);
     return `<section class="commercial-folder ${isUnassigned ? 'unassigned' : ''} ${collapsed ? 'collapsed' : ''}" data-technical-folder="${escapeHtml(folderId)}" data-folder-id="${escapeHtml(folderId)}" style="--folder-color:${normalizeCommercialFolderColor(folder.color)}">
       <div class="commercial-folder-head"><h3 class="${isUnassigned ? '' : 'folder-title'}">${escapeHtml(folder.name || 'Sin carpeta')}</h3><div class="folder-actions"><span>${units.length} unidades</span><button type="button" class="btn mini" data-technical-folder-toggle="${escapeHtml(collapseKey)}">${collapsed ? 'Mostrar' : 'Ocultar'}</button></div></div>
-      <div class="commercial-folder-body">${units.map(technicalUnitCard).join('') || '<div class="empty">No hay unidades en esta vista.</div>'}</div>
+      <div class="commercial-folder-body">${unitListPreference('tecnico').view === 'list' ? renderUnitList('tecnico', units, ventas, technicalWorkspace.selected) : units.map(technicalUnitCard).join('') || '<div class="empty">No hay unidades en esta vista.</div>'}</div>
     </section>`;
   };
   if (technicalWorkspace.stageFilter) {
@@ -18931,6 +19007,7 @@ function bindTechnicalUnitCards() {
       if (event.target.closest('.sel-wrap')) return;
       window.abrirFichaUnidad?.(unitId, { mode:'technical' });
     });
+    card.addEventListener('keydown', event => { if (card.classList.contains('unit-list-row') && event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); window.abrirFichaUnidad?.(unitId, { mode:'technical' }); } });
     card.querySelector('.sel')?.addEventListener('change', event => {
       if (event.target.checked) technicalWorkspace.selected.add(unitId); else technicalWorkspace.selected.delete(unitId);
       card.classList.toggle('selected', event.target.checked);
@@ -19315,6 +19392,7 @@ document.getElementById('technicalTogglePermitPhases')?.addEventListener('click'
   phases.forEach(phase => localStorage.setItem(technicalPermitPhaseStorageKey(phase), expand ? '1' : '0'));
   renderTechnicalPermits();
 });
+setupUnitListToolbar('tecnico', renderTechnicalUnits);
 ['technicalConstructionFilter','technicalPermitFilter'].forEach(elementId => document.getElementById(elementId)?.addEventListener('change', renderTechnicalUnits));
 document.getElementById('technicalUnitSearch')?.addEventListener('input', () => { clearTimeout(window.__technicalSearchTimer); window.__technicalSearchTimer = setTimeout(renderTechnicalUnits, 180); });
 document.getElementById('technicalSelectAll')?.addEventListener('click', () => {

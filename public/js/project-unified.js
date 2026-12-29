@@ -451,6 +451,7 @@
     commercialPane?.querySelector('.commercial-control-panel')?.toggleAttribute('hidden', next !== 'commercial');
     document.getElementById('kpisComercial')?.toggleAttribute('hidden', next !== 'commercial');
     document.getElementById('unitsGrid')?.toggleAttribute('hidden', next !== 'commercial');
+    document.getElementById('comercialUnitViewToolbar')?.toggleAttribute('hidden', next !== 'commercial');
     const technicalHost = unifiedRoot?.querySelector('#unifiedTechnicalUnitsHost');
     if (technicalHost) technicalHost.hidden = next !== 'technical';
     const financeHost = unifiedRoot?.querySelector('#unifiedFinanceHost');
