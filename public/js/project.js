@@ -14827,7 +14827,6 @@ function deselectAllVisible() {
   con_cpp: 0,
   tramite_legal_activado: 0,
   escriturado_traspasado: 0,
-  vivienda_entregada: 0,
   valor: 0,
   unidadesPrecioEstimado: 0,
   precioMedioConocido: 0
@@ -14852,7 +14851,6 @@ kpisDiv.innerHTML = [
   { key: 'cpp', label: 'Con CPP', value: resumen.con_cpp || 0, sub: 'Contrato activo' },
   { key: 'legal', label: 'Trámite legal', value: resumen.tramite_legal_activado || 0, sub: 'En proceso' },
   { key: 'escriturado', label: 'Traspasados', value: resumen.escriturado_traspasado || 0, sub: 'Cerradas' },
-  { key: 'entregada', label: 'Vivienda entregada', value: resumen.vivienda_entregada || 0, sub: 'Entregas' },
   { key: 'valor', label: 'Estimación total de ventas', value: formatProjectMoney(resumen.valor || 0), sub: resumen.unidadesPrecioEstimado
     ? `${resumen.unidadesPrecioEstimado} unidades sin precio estimadas con la media`
     : (preciosConocidos.length ? 'Todos los precios informados' : 'Pendiente de informar precios') }

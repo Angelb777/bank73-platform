@@ -131,7 +131,7 @@ body:not(.light-theme) .unified-workspace #tab-proyecto .progress{background:#26
 .unified-workspace #tab-comercial .commercial-control-panel{position:relative!important;top:auto!important;z-index:1!important;margin:0 0 10px!important;box-shadow:none!important}
 .unified-workspace #tab-comercial .commercial-action-main .commercial-action-controls{grid-row:2;margin-top:6px;align-self:end}
 .unified-workspace #tab-comercial .commercial-filter-bar{grid-template-columns:minmax(150px,250px) minmax(260px,1fr) auto;align-items:center}.unified-workspace #tab-comercial .commercial-filter-bar #buscarUnidad{max-width:none}.unified-workspace #tab-comercial .commercial-filter-action{min-height:44px;margin:0;white-space:nowrap}
-.unified-workspace #tab-comercial #kpisComercial{display:grid!important;grid-template-columns:repeat(8,minmax(105px,1fr))!important;gap:8px!important;margin:10px 0 12px!important;align-items:stretch}
+.unified-workspace #tab-comercial #kpisComercial{display:grid!important;grid-template-columns:repeat(7,minmax(105px,1fr))!important;gap:8px!important;margin:10px 0 12px!important;align-items:stretch}
 .unified-workspace #tab-comercial #kpisComercial .commercial-kpi-card{min-width:0!important;min-height:82px!important;padding:10px 11px!important;border-radius:12px!important}
 .unified-workspace #tab-comercial #kpisComercial .commercial-kpi-label{font-size:.67rem!important;line-height:1.1!important}
 .unified-workspace #tab-comercial #kpisComercial .commercial-kpi-value{margin-top:5px!important;font-size:1.25rem!important;line-height:1!important;overflow-wrap:anywhere}
