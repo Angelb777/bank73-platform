@@ -1886,6 +1886,7 @@ router.get('/commercial-template/download', requireRole('admin','bank','promoter
 router.post('/', requireRole('admin','bank','promoter'), async (req, res) => {
   try {
     const tenantKey = req.tenantKey;
+    const creatorRole = String(req.user?.role || '').toLowerCase();
     const body = { ...req.body, tenantKey };
     const initialChecklistKeys = sanitizeInitialChecklistKeys(body.initialChecklistCompletedKeys || body.initialChecklistsCompleted || []);
     const initialChecklistDocumentKeys = sanitizeInitialChecklistKeys(body.initialChecklistDocumentKeys || []);
