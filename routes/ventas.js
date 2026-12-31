@@ -33,6 +33,9 @@ const ALLOWED_FIELDS = new Set([
   'perfilCliente', 'tipoEmpresa', 'sectorEmpresa',
   'lugarTrabajo', 'ingresoMensual', 'cargo', 'antiguedadLaboral',
 
+  // Datos jur?dicos y vendedor
+  'tipoPersona', 'nombrePersonaJuridica', 'rucPersonaJuridica', 'representanteLegal', 'cedulaRepresentanteLegal', 'apoderado', 'cedulaApoderado', 'vendedorBroker',
+
   // cliente 2
   'cliente2PrimerNombre', 'cliente2SegundoNombre', 'cliente2PrimerApellido',
   'cliente2SegundoApellido', 'cliente2ApellidoCasada', 'cliente2Cedula',

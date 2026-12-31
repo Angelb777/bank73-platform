@@ -134,6 +134,23 @@ function readDatoUnicoTable(buffer) {
   return { sheetName, header, headerIndex, get, dataRows };
 }
 
+function extractDatoUnicoNewFields(header, row, get) {
+  const newDatoUnicoFields = [
+    ['tipoPersona', ['TIPO DE PERSONA']],
+    ['nombrePersonaJuridica', ['NOMBRE PERSONA JURÍDICA']],
+    ['rucPersonaJuridica', ['R.U.C.']],
+    ['representanteLegal', ['REPRESENTANTE LEGAL']],
+    ['cedulaRepresentanteLegal', ['CÉDULA REPRESENTANTE LEGAL']],
+    ['apoderado', ['APODERADO']],
+    ['cedulaApoderado', ['APODERADO CÉDULA']],
+    ['vendedorBroker', ['VENDEDOR / BROKER', 'VENDEDOR BROKER']],
+  ];
+  return Object.fromEntries(newDatoUnicoFields
+    .filter(([, names]) => names.some(name => header.some(column => normalizeHeader(column) === normalizeHeader(name))))
+    .map(([field, names]) => [field, clean(get(row, names))]));
+
+}
+
 function freeStatus(value) {
   const text = normalizeText(value);
   if (!text) return null;
@@ -287,5 +304,6 @@ module.exports = {
   normalizeText,
   unitIdentityFromRow,
   readDatoUnicoTable,
+  extractDatoUnicoNewFields,
   summarizeDatoUnico
 };

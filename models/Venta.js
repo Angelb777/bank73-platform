@@ -82,6 +82,15 @@ const VentaSchema = new mongoose.Schema({
   // =========================================================
   // CLIENTE 2 / CO-SOLICITANTE
   // =========================================================
+  tipoPersona: { type: String, default: '' },
+  nombrePersonaJuridica: { type: String, default: '' },
+  rucPersonaJuridica: { type: String, default: '' },
+  representanteLegal: { type: String, default: '' },
+  cedulaRepresentanteLegal: { type: String, default: '' },
+  apoderado: { type: String, default: '' },
+  cedulaApoderado: { type: String, default: '' },
+  vendedorBroker: { type: String, default: '' },
+
   cliente2PrimerNombre:    { type: String, default: '' },
   cliente2SegundoNombre:   { type: String, default: '' },
   cliente2PrimerApellido:  { type: String, default: '' },

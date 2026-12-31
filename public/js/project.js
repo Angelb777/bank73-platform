@@ -13275,7 +13275,7 @@ function renderCommercialProcessFicha(u = {}, v = {}) {
       ${number('fv-avanceConstruccionPct','Avance de obra (%)',v.avanceConstruccionPct||0)}${select('fv-estatusConstruccion','Fase de obra',[{v:'',l:'Pendiente de construir'},{v:'Obra gris',l:'Obra gris'},{v:'Acabados',l:'Acabados'},{v:'Terminada',l:'Terminada'}],v.estatusConstruccion)}${check('fv-permisoConstruccionMunicipal','Permiso de construcción',v.permisoConstruccionMunicipal)}${field('fv-permisoConstruccionNum','Resolución construcción',v.permisoConstruccionNum)}${date('fv-fechaPermisoConstruccion','Fecha permiso construcción',v.fechaPermisoConstruccion)}${date('fv-permisoConstruccionVencimiento','Vencimiento construcción',v.permisoConstruccionVencimiento)}${check('fv-permisoOcupacion','Permiso de ocupación',v.permisoOcupacion)}${field('fv-permisoOcupacionNum','Resolución ocupación',v.permisoOcupacionNum)}${date('fv-fechaEmisionPermisoOcupacion','Fecha permiso ocupación',v.fechaEmisionPermisoOcupacion)}${field('fv-constructora','Constructora / contratista',v.constructora)}
     </div></details></aside>
     <main class="unit-process-main"><section class="unit-process-heading"><div><h2>Proceso de venta</h2><span>${complete} de 6 etapas completas</span></div>${reservationAge ? `<strong class="unit-reservation-age">${safeVal(reservationAge.label)}</strong>` : ''}<div class="unit-process-progress"><i style="width:${Math.round(complete/6*100)}%"></i></div></section><div class="unit-stages">${stages}</div><section class="unit-comments"><h3>Comentarios</h3><textarea id="fv-comentario" rows="3" placeholder="Añade información útil para el seguimiento">${safeVal(v.comentario)}</textarea></section></main>
-    <aside class="unit-process-right">${client(false)}${client(true)}<details class="unit-side-card" open><summary><strong>Referencias personales</strong><span>⌄</span></summary><div class="unit-side-grid">${field('fv-referencia1Nombre','Referencia 1',v.referencia1Nombre)}${field('fv-referencia1Relacion','Relación',v.referencia1Relacion)}${field('fv-referencia1Telefono','Teléfono',v.referencia1Telefono)}${field('fv-referencia2Nombre','Referencia 2',v.referencia2Nombre)}${field('fv-referencia2Relacion','Relación',v.referencia2Relacion)}${field('fv-referencia2Telefono','Teléfono',v.referencia2Telefono)}${select('fv-canalCaptacion','Captación del cliente',captureChannelOptions(captureChannel),captureChannel)}</div></details></aside>
+    <aside class="unit-process-right"><details class="unit-side-card" open><summary><strong>Datos jurídicos</strong><span>⌄</span></summary><div class="unit-side-grid">${select('fv-tipoPersona','Tipo de persona',[{v:'',l:'—'},{v:'Natural',l:'Natural'},{v:'Jurídica',l:'Jurídica'}],v.tipoPersona)}${field('fv-nombrePersonaJuridica','Nombre persona jurídica',v.nombrePersonaJuridica)}${field('fv-rucPersonaJuridica','R.U.C.',v.rucPersonaJuridica)}${field('fv-representanteLegal','Representante legal',v.representanteLegal)}${field('fv-cedulaRepresentanteLegal','Cédula representante legal',v.cedulaRepresentanteLegal)}${field('fv-apoderado','Apoderado',v.apoderado)}${field('fv-cedulaApoderado','Cédula apoderado',v.cedulaApoderado)}</div></details>${client(false)}${client(true)}<details class="unit-side-card" open><summary><strong>Referencias personales</strong><span>⌄</span></summary><div class="unit-side-grid">${field('fv-referencia1Nombre','Referencia 1',v.referencia1Nombre)}${field('fv-referencia1Relacion','Relación',v.referencia1Relacion)}${field('fv-referencia1Telefono','Teléfono',v.referencia1Telefono)}${field('fv-referencia2Nombre','Referencia 2',v.referencia2Nombre)}${field('fv-referencia2Relacion','Relación',v.referencia2Relacion)}${field('fv-referencia2Telefono','Teléfono',v.referencia2Telefono)}${select('fv-canalCaptacion','Captación del cliente',captureChannelOptions(captureChannel),captureChannel)}${field('fv-vendedorBroker','Vendedor / broker',v.vendedorBroker)}</div></details></aside>
   </div></div>`;
 }
 
@@ -17387,6 +17387,14 @@ const uBody = {
       // =====================================================
       // Cliente 1 / solicitante principal
       // =====================================================
+      tipoPersona: vVal('fv-tipoPersona'),
+      nombrePersonaJuridica: vVal('fv-nombrePersonaJuridica'),
+      rucPersonaJuridica: vVal('fv-rucPersonaJuridica'),
+      representanteLegal: vVal('fv-representanteLegal'),
+      cedulaRepresentanteLegal: vVal('fv-cedulaRepresentanteLegal'),
+      apoderado: vVal('fv-apoderado'),
+      cedulaApoderado: vVal('fv-cedulaApoderado'),
+      vendedorBroker: vVal('fv-vendedorBroker'),
       clienteNombre: vVal('fv-clienteNombre'),
       cedula: vVal('fv-cedula'),
       empresa: vVal('fv-empresa'),

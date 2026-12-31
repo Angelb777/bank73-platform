@@ -8,11 +8,11 @@ const {
   DATO_UNICO_HEADERS,
   buildDatoUnicoExportRow
 } = require('../services/datoUnicoExport');
-const { summarizeDatoUnico } = require('../services/datoUnicoPreview');
+const { summarizeDatoUnico, readDatoUnicoTable, extractDatoUnicoNewFields } = require('../services/datoUnicoPreview');
 const exportRouter = require('../routes/export');
 
-test('exportación Dato Único conserva las 102 columnas definitivas en orden', () => {
-  assert.equal(DATO_UNICO_HEADERS.length, 102);
+test('exportación Dato Único conserva las 110 columnas en orden', () => {
+  assert.equal(DATO_UNICO_HEADERS.length, 110);
   assert.deepEqual(DATO_UNICO_HEADERS.slice(0, 11), [
     'ETAPA', 'TORRE', 'NIVEL', 'UNIDAD', 'CLIENTE', 'ESTATUS',
     'PRECIO DE VENTA', 'MONTO CPP', 'PORCENTAJE DE FINANCIAMIENTO2',
@@ -22,11 +22,11 @@ test('exportación Dato Único conserva las 102 columnas definitivas en orden', 
     'FECHA DE INSCRIPCION', 'FECHA DESEMBOLSO',
     'FECHA DE ENTREGA DE VIVIENDA', 'COMENTARIOS'
   ]);
-  assert.deepEqual(DATO_UNICO_HEADERS.slice(69, 73), [
+  assert.deepEqual(DATO_UNICO_HEADERS.slice(77, 81), [
     'POLIZA VIDA', 'TIPO POLIZA DE VIDA', 'POLIZA INCENDIO', 'TIPO POLIZA DE INCENDIO'
   ]);
-  assert.equal(DATO_UNICO_HEADERS[79], ' RESOLUCION PERMISO CONSTRUCCION ');
-  assert.deepEqual(DATO_UNICO_HEADERS.slice(86, 101), [
+  assert.equal(DATO_UNICO_HEADERS[87], ' RESOLUCION PERMISO CONSTRUCCION ');
+  assert.deepEqual(DATO_UNICO_HEADERS.slice(94, 109), [
     'CONSTRUCTOR', 'SOLICITUD AVALUO', 'FECHA AVALUO', 'EMPRESA AVALUADORA',
     'MINUTA PRÉSTAMO', 'PROTOCOLO FIRMA CLIENTE', 'PROTOCOLO FIRMA PROMOTOR',
     'FIRMA PROTOCOLO BANCO INTERINO', 'FIRMA PROTOCOLO BANCO CLIENTE',
@@ -45,6 +45,8 @@ test('exportación Dato Único combina correctamente unidad, cliente y expedient
     clienteId: { nombre: 'Ana Pérez', cedula: '8-100-200', email: 'ana@example.com' }
   };
   const venta = {
+    tipoPersona: 'Jur\u00eddica', nombrePersonaJuridica: 'Empresa SA', rucPersonaJuridica: '123-4',
+    representanteLegal: 'Ana', cedulaRepresentanteLegal: '8-123', apoderado: 'Luis', cedulaApoderado: '9-456', vendedorBroker: 'Marta',
     precioVenta: 200000, montoFinanciamientoCPP: 160000,
     banco: 'Banco Uno', modalidadFinanciamiento: 'Interés preferencial', primerNombre: 'Ana', primerApellido: 'Pérez',
     celular: '6000-0000', ingresoMensual: 3500,
@@ -76,6 +78,14 @@ test('exportación Dato Único combina correctamente unidad, cliente y expedient
   assert.equal(row.CEDULA, '8-100-200');
   assert.equal(row.EMAIL, 'ana@example.com');
   assert.equal(row['CAPTACIÓN DE CLIENTE'], 'Redes sociales');
+  assert.equal(row['TIPO DE PERSONA'], 'Jur\u00eddica');
+  assert.equal(row['NOMBRE PERSONA JUR\u00cdDICA'], 'Empresa SA');
+  assert.equal(row['R.U.C.'], '123-4');
+  assert.equal(row['REPRESENTANTE LEGAL'], 'Ana');
+  assert.equal(row['C\u00c9DULA REPRESENTANTE LEGAL'], '8-123');
+  assert.equal(row['APODERADO'], 'Luis');
+  assert.equal(row['APODERADO C\u00c9DULA'], '9-456');
+  assert.equal(row['VENDEDOR / BROKER'], 'Marta');
   assert.equal(row['APERTURA CUENTA BANCO'], 'SI');
   assert.equal(row['POLIZA VIDA'], 'SI');
   assert.equal(row['TIPO POLIZA DE VIDA'], 'Endosada');
@@ -110,12 +120,12 @@ test('XLSX comercial usa la hoja y fila de cabeceras del modelo definitivo', asy
   assert.deepEqual(headers, DATO_UNICO_HEADERS);
   assert.equal(exportedSheet.getCell('A4').value, 'E1');
   assert.equal(exportedSheet.getCell('D4').value, '101');
-  assert.ok(exportedSheet.getCell('BI4').value instanceof Date);
+  assert.ok(exportedSheet.getCell(4, DATO_UNICO_HEADERS.indexOf('FECHA RESERVA') + 1).value instanceof Date);
   assert.equal(exportedSheet.getCell('K4').dataValidation.type, 'list');
   const captureColumn = DATO_UNICO_HEADERS.indexOf('CAPTACIÓN DE CLIENTE') + 1;
   assert.equal(exportedSheet.getCell(4, captureColumn).dataValidation.type, 'list');
   assert.match(exportedSheet.getCell(4, captureColumn).dataValidation.formulae[0], /Mercadeo \/ volanteo/);
-  assert.equal(exportedSheet.autoFilter, 'A3:CX3');
+  assert.equal(exportedSheet.autoFilter, 'A3:DF3');
 
   const reimportPreview = summarizeDatoUnico(Buffer.from(buffer));
   assert.equal(reimportPreview.sheet, 'EXPEDIENTES-BANCO');
@@ -127,4 +137,16 @@ test('CSV comercial conserva las cabeceras aunque el proyecto no tenga unidades'
   const csv = exportRouter._test.toCSV([]);
   assert.equal(csv.split('\n').length, 1);
   assert.deepEqual(csv.split(';'), DATO_UNICO_HEADERS);
+});
+
+
+test('la importacion recupera los campos nuevos y conserva los ausentes en formatos anteriores', async () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Plantilla');
+  sheet.addRow(['ETAPA', 'UNIDAD', 'TIPO DE PERSONA', 'NOMBRE PERSONA JUR\u00cdDICA', 'R.U.C.', 'REPRESENTANTE LEGAL', 'C\u00c9DULA REPRESENTANTE LEGAL', 'APODERADO', 'APODERADO C\u00c9DULA', 'VENDEDOR / BROKER']);
+  sheet.addRow(['E1', '101', 'Jur\u00eddica', 'Empresa SA', '123', 'Ana', '8-123', 'Luis', '9-456', 'Marta']);
+  const table = readDatoUnicoTable(Buffer.from(await workbook.xlsx.writeBuffer()));
+  const imported = extractDatoUnicoNewFields(table.header, table.dataRows[0].row, table.get);
+  assert.deepEqual(imported, { tipoPersona: 'Jur\u00eddica', nombrePersonaJuridica: 'Empresa SA', rucPersonaJuridica: '123', representanteLegal: 'Ana', cedulaRepresentanteLegal: '8-123', apoderado: 'Luis', cedulaApoderado: '9-456', vendedorBroker: 'Marta' });
+  assert.deepEqual(extractDatoUnicoNewFields(['ETAPA', 'UNIDAD'], {}, table.get), {});
 });

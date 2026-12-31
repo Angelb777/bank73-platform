@@ -7287,6 +7287,7 @@ const multer = require('multer');
 const XLSX = require('xlsx');
 const {
   readDatoUnicoTable,
+  extractDatoUnicoNewFields,
   summarizeDatoUnico,
   unitIdentityFromRow,
   normalizeText: normalizeDatoUnicoText
@@ -7965,7 +7966,10 @@ router.post(
           'RESOLUCION PERMISO OCUPACION'
         ]));
 
+        const importedNewFields = extractDatoUnicoNewFields(header, rowObj, get);
+
         const payload = {
+          ...importedNewFields,
           tenantKey,
           projectId: id,
           unitId: unit._id,
