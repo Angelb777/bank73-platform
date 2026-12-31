@@ -2340,40 +2340,15 @@
   }
 
   function createHousingModelRow(item = {}) {
-    const statuses = item.initialStatuses || {};
     return `<div class="create-repeat-row create-model-row" data-create-model-row>
       <label>Modelo<input data-create-model="name" value="${escapeHtml(item.name || '')}"></label>
       <label>Recamaras<input data-create-model="bedrooms" type="number" min="0" step="1" value="${item.bedrooms ?? ''}"></label>
       <label>Banos<input data-create-model="bathrooms" type="number" min="0" step="any" value="${item.bathrooms ?? ''}"></label>
-      <label>Cantidad unidades (opcional)<input data-create-model="unitsCount" type="number" min="0" step="1" value="${item.unitsCount ?? ''}"></label>
       <label>Area abierta m2<input data-create-model="openAreaM2" data-bank-number type="text" inputmode="decimal" value="${item.openAreaM2 ? formatBankNumber(item.openAreaM2) : ''}"></label>
       <label>Area cerrada m2<input data-create-model="closedAreaM2" data-bank-number type="text" inputmode="decimal" value="${item.closedAreaM2 ? formatBankNumber(item.closedAreaM2) : ''}"></label>
       <label>Precio<input data-create-model="price" data-bank-number type="text" inputmode="decimal" value="${item.price ? formatBankNumber(item.price) : ''}"></label>
       <label>Coste por unidad<input data-create-model="cost" data-bank-number type="text" inputmode="decimal" value="${item.cost ? formatBankNumber(item.cost) : ''}"></label>
       <label>Observaciones<input data-create-model="observations" value="${escapeHtml(item.observations || '')}"></label>
-      <div class="create-model-statuses" style="grid-column:1/-1;border:1px solid #dbeafe;background:#f8fbff;border-radius:14px;padding:12px;margin-top:4px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
-          <strong style="color:#0f172a;">Estados iniciales de unidades</strong>
-          <span class="small muted" data-create-model-status-summary>Define cantidad de unidades por estado</span>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">
-          ${[
-            ['disponible','Disponible'],
-            ['inventario','Inventario'],
-            ['reservado','Reservado'],
-            ['con_cpp','Con CPP o venta al contado'],
-            ['tramite_legal_activado','Trámite legal activado'],
-            ['escriturado_traspasado','Escriturado / Traspasado'],
-            ['vivienda_entregada','Vivienda entregada']
-          ].map(([key,label]) => `<label>${label}<input data-create-model-status="${key}" type="number" min="0" step="1" value="${statuses[key] ?? ''}"></label>`).join('')}
-        </div>
-        <div class="small muted" data-create-model-status-warning style="margin-top:8px;"></div>
-        </div>
-      </article>
-      <details class="create-model-units-preview" data-create-units-preview style="grid-column:1/-1;border:1px solid #dbe2ea;border-radius:12px;padding:10px;background:#fff;margin-top:6px;">
-        <summary><strong>Unidades generadas</strong> <span class="small muted" data-create-units-summary></span></summary>
-        <div data-create-units-box style="overflow:auto;margin-top:10px;"></div>
-      </details>
       <button class="btn ghost" type="button" data-remove-create-row>Quitar</button>
     </div>`;
   }
@@ -2456,6 +2431,7 @@
       <label>Nombre o número del lote<input data-create-lot="name" value="${escapeHtml(item.name || '')}"></label>
       <label>Superficie (m²)<input data-create-lot="areaM2" type="number" min="0" step="any" value="${item.areaM2 ?? ''}"></label>
       <label>Calle<select data-create-lot="street"><option value="">Sin asignar</option></select></label>
+      <label>Modelo<select data-create-lot="model"><option value="">Sin asignar</option></select></label>
       <label>Etapa<input data-create-lot="phase" value="${escapeHtml(item.phase || '')}" placeholder="Ej. Etapa 1"></label>
       <button class="btn ghost" type="button" data-remove-create-lot>Quitar</button>
     </div>`;
@@ -2478,11 +2454,31 @@
     });
   }
 
+  let createModelOptionSequence = 0;
+  function syncCreateLotModelOptions() {
+    const rows = Array.from(createHousingModels?.querySelectorAll('[data-create-model-row]') || []);
+    rows.forEach(row => { if (!row.dataset.lotModelKey) row.dataset.lotModelKey = String(++createModelOptionSequence); });
+    document.querySelectorAll('[data-create-lot="model"]').forEach(select => {
+      const selected = select.value;
+      select.innerHTML = '<option value="">Sin asignar</option>' + rows.map(row => {
+        const name = row.querySelector('[data-create-model="name"]')?.value.trim();
+        return name ? `<option value="${row.dataset.lotModelKey}">${escapeHtml(name)}</option>` : '';
+      }).join('');
+      select.value = selected;
+      if (select.selectedIndex < 0) select.value = '';
+    });
+  }
+
   function collectCreateTechnicalLots() {
     return Array.from(document.querySelectorAll('[data-create-lot-row]')).map(row => {
       const name = row.querySelector('[data-create-lot="name"]')?.value?.trim() || '';
       const phase = row.querySelector('[data-create-lot="phase"]')?.value?.trim() || '';
+      const key = row.querySelector('[data-create-lot="model"]')?.value;
+      const modelRow = Array.from(createHousingModels?.querySelectorAll('[data-create-model-row]') || []).find(model => model.dataset.lotModelKey === key);
+      const modelo = modelRow?.querySelector('[data-create-model="name"]')?.value.trim() || '';
       return {
+        modelo,
+        precioVenta: numberFromCreate(modelRow?.querySelector('[data-create-model="price"]')?.value),
         code: name,
         manzana: phase || 'Lotes',
         lote: name,
@@ -2635,7 +2631,7 @@
       createImportModeNotice.classList.toggle('is-manual', !file);
       createImportModeNotice.textContent = file
         ? `Modo actual: importacion Excel (${fileName}). Las unidades se crearán desde el archivo.`
-        : 'Modo actual: manual. Se crearán unidades desde los modelos indicados abajo.';
+        : 'Modo actual: manual. Los lotes resultantes serán el inventario inicial.';
     }
     if (createManualModelsPanel) createManualModelsPanel.classList.toggle('is-disabled', !!file);
     createManualModelsPanel?.querySelectorAll('input, select, textarea, button').forEach(el => {
@@ -2654,7 +2650,7 @@
     if (total) total.value = createManualTotalUnitsSnapshot;
     renderCreateDatoUnicoPreview();
     updateCreateDatoUnicoMode();
-    syncTechnicalUnitsFromModels();
+    syncCreateLotModelOptions();
     refreshCreatePolicyUnitOptions();
   }
 
@@ -2788,15 +2784,8 @@
   function collectInitialUnits() {
     if (hasCreateDatoUnicoFile()) return [];
     const technicalLots = collectCreateTechnicalLots();
-    if (technicalLots.length) return technicalLots;
-    return Array.from(document.querySelectorAll('[data-create-model-row]')).flatMap(row =>
-      Array.from(row.querySelectorAll('[data-create-unit-row]')).map(unitRow => {
-        const item = { ...modelDefaultsFromRow(row), ...readCreateUnitRow(unitRow) };
-        delete item.__manualEstado;
-        delete item.__manualUbicacion;
-        return item;
-      })
-    ).filter(item => item.code || item.modelo);
+    return technicalLots;
+
   }
 
   function syncCreateModelStatusRow(row, { autoFill = false } = {}) {
@@ -4272,7 +4261,6 @@
     bindBankNumberFormatting(createHousingModels || document);
     const row = createHousingModels?.lastElementChild;
     if (row) syncCreateUnitsPreview(row);
-    syncTechnicalUnitsFromModels();
     refreshCreatePolicyUnitOptions();
   });
   document.getElementById('addCreateStreet')?.addEventListener('click', () => {
@@ -4282,6 +4270,7 @@
   document.getElementById('addCreateLot')?.addEventListener('click', () => {
     createLots?.insertAdjacentHTML('beforeend', createLotRow());
     syncCreateLotStreetOptions();
+    syncCreateLotModelOptions();
   });
   createStreets?.addEventListener('input', syncCreateLotStreetOptions);
   createStreets?.addEventListener('change', syncCreateLotStreetOptions);
@@ -4306,14 +4295,14 @@
   [createBoardMembers, createShareholders, createHousingModels].forEach(container => {
     container?.addEventListener('click', event => {
       event.target.closest('[data-remove-create-row]')?.closest('.create-repeat-row')?.remove();
-      syncTechnicalUnitsFromModels();
+      syncCreateLotModelOptions();
       validateCreateModelStatuses();
       refreshCreatePolicyUnitOptions();
     });
   });
   createHousingModels?.addEventListener('input', event => {
     if (event.target?.matches?.('[data-create-unit]')) return;
-      syncTechnicalUnitsFromModels();
+    syncCreateLotModelOptions();
     createHousingModels.querySelectorAll('[data-create-model-row]').forEach(row => {
       syncCreateModelStatusRow(row, { autoFill: true });
       syncCreateUnitsPreview(row);
@@ -4659,7 +4648,6 @@
     bindBankNumberFormatting(modal);
     bindBankChoices(modal);
     createHousingModels?.querySelectorAll('[data-create-model-row]').forEach(row => syncCreateUnitsPreview(row));
-    syncTechnicalUnitsFromModels();
     updateCreateDatoUnicoMode();
     hideGlobalCreateFinancialConditionFields();
     await loadCreatePromoterProfiles();
@@ -4863,10 +4851,10 @@
             setCreateStep('technical');
             return alert(createDatoUnicoPreviewState?.error || 'Espera a que termine la validación del Excel y corrige los errores antes de crear el proyecto.');
           }
-          if (!hasCreateDatoUnicoFile() && String(document.getElementById('td-totalUnits')?.value || '').trim() !== '' && !updateCreateUnitsReconciliation()) {
+          const modelNames = collectHousingModels().map(model => model.name.trim().toLocaleLowerCase()).filter(Boolean);
+          if (new Set(modelNames).size !== modelNames.length) {
             setCreateStep('technical');
-            document.getElementById('td-totalUnits')?.focus();
-            return alert('La suma de unidades de todos los modelos debe coincidir con la cantidad total de unidades.');
+            return alert('Cada modelo debe tener un nombre diferente para poder asignarlo a los lotes.');
           }
           if (!validateCreateModelStatuses({ alertOnError: true })) return;
           if (!validateCreateFinancePhases({ alertOnError: true })) return;

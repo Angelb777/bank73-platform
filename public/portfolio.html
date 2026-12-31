@@ -544,7 +544,7 @@
     .create-technical-register-head h4 { margin:0; color:#1e3a8a; }
     .create-street-row, .create-lot-row { display:grid; gap:8px; align-items:end; margin-top:8px; padding:10px; border:1px solid #dbe2ea; border-radius:11px; background:#fff; }
     .create-street-row { grid-template-columns:minmax(180px,1.3fr) minmax(150px,.8fr) minmax(150px,.8fr) auto; }
-    .create-lot-row { grid-template-columns:minmax(150px,1fr) minmax(115px,.55fr) minmax(160px,1fr) minmax(140px,.8fr) auto; }
+    .create-lot-row { grid-template-columns:repeat(5,minmax(110px,1fr)) auto; }
     .create-street-row label, .create-lot-row label { display:grid; gap:5px; color:#334155; font-size:12px; font-weight:700; }
     @media (max-width:840px) { .create-street-row, .create-lot-row { grid-template-columns:1fr 1fr; } }
     @media (max-width:560px) { .create-street-row, .create-lot-row { grid-template-columns:1fr; } }
@@ -1788,15 +1788,9 @@
           <p class="small muted">Estos lotes se reutilizarán como inventario inicial de Comercial. Pueden registrarse sin modelo ni vivienda definida.</p>
           <div id="createLots"></div>
         </div>
-        <div id="createUnitsReconciliation" class="create-units-reconciliation is-match" aria-live="polite">
-          <div><span>Total indicado</span><strong data-units-total>0</strong></div>
-          <div><span>Suma de modelos</span><strong data-units-models>0</strong></div>
-          <div><span>Diferencia</span><strong data-units-difference>0</strong></div>
-          <p data-units-message>Los totales coinciden.</p>
-        </div>
         <div class="create-section-title" style="margin-top:18px;">Modelos de vivienda/apartamento <span class="create-section-kicker">Inventario inicial</span></div>
-        <p class="create-model-help">Modo manual: cada fila define una tipologia. Si indicas cantidad de unidades, Bank73 creara automaticamente esas unidades en Comercial con las caracteristicas comunes del modelo.</p>
-        <div id="createImportModeNotice" class="create-import-mode is-manual">Modo actual: manual. Se crearán unidades desde los modelos indicados abajo.</div>
+        <p class="create-model-help">Define los modelos disponibles y as?gnalos opcionalmente a los lotes resultantes.</p>
+        <div id="createImportModeNotice" class="create-import-mode is-manual">Modo actual: manual. Los lotes resultantes serán el inventario inicial.</div>
         <div class="summary-import-actions create-dato-import-actions" style="margin:10px 0;">
           <label class="summary-file-picker" for="createDatoUnicoFile">
             <span class="summary-file-picker-label">Seleccionar Excel para IMPORTAR</span>

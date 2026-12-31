@@ -1014,6 +1014,7 @@ async function createInitialUnitsFromModels({ req, project, initialUnits = [] })
     initialUnits.forEach((unit, idx) => {
       const manzana = unit.manzana || unit.modelo || 'Modelo';
       const lote = unit.lote || String(idx + 1);
+      const model = models.find(item => String(item.name || '').trim() === String(unit.modelo || '').trim());
       const estado = normalizeUnitStatusKey(unit.estado);
       const estadoModo = ['disponible', 'inventario'].includes(estado) ? 'automatico' : 'manual';
       docs.push({
@@ -1022,10 +1023,11 @@ async function createInitialUnitsFromModels({ req, project, initialUnits = [] })
         etapa: unit.etapa || '',
         manzana,
         lote,
+        modelId: model?._id,
         modelo: unit.modelo || '',
         ubicacion: unit.ubicacion || projectLocation,
         m2: unit.m2 || unit.areaTotalConstruccion || 0,
-        costoUnidad: unit.costoUnidad || 0,
+        costoUnidad: unit.costoUnidad || model?.cost || 0,
         costoUnidadManual: Boolean(unit.costoUnidadManual),
         numeroFinca: unit.numeroFinca || '',
         codigoUbicacion: unit.codigoUbicacion || '',
@@ -1034,11 +1036,11 @@ async function createInitialUnitsFromModels({ req, project, initialUnits = [] })
         metrosExtra: unit.metrosExtra || 0,
         precioLoteEsquina: unit.precioLoteEsquina || 0,
         precioM2Extra: unit.precioM2Extra || 0,
-        areaAbierta: unit.areaAbierta || 0,
-        areaCerrada: unit.areaCerrada || 0,
-        areaTotalConstruccion: unit.areaTotalConstruccion || Number(unit.areaAbierta || 0) + Number(unit.areaCerrada || 0),
-        recamaras: unit.recamaras || 0,
-        banos: unit.banos || 0,
+        areaAbierta: unit.areaAbierta || model?.openAreaM2 || 0,
+        areaCerrada: unit.areaCerrada || model?.closedAreaM2 || 0,
+        areaTotalConstruccion: unit.areaTotalConstruccion || Number(unit.areaAbierta || model?.openAreaM2 || 0) + Number(unit.areaCerrada || model?.closedAreaM2 || 0),
+        recamaras: unit.recamaras || model?.bedrooms || 0,
+        banos: unit.banos || model?.bathrooms || 0,
         valorMejoras: unit.valorMejoras || 0,
         valorTerreno: unit.valorTerreno || 0,
         estado,
@@ -1938,7 +1940,7 @@ router.post('/', requireRole('admin','bank','promoter'), async (req, res) => {
     if (!body.technicalData.totalUnits && body.housingModels.length) {
       body.technicalData.totalUnits = body.housingModels.reduce((sum, item) => sum + Number(item.unitsCount || 0), 0);
     }
-    if (body.technicalData.totalUnits > 0 && body.housingModels.length) {
+    if (body.technicalData.totalUnits > 0 && body.housingModels.some(model => model.unitsCount > 0) && !initialUnits.length) {
       const modelUnitsTotal = body.housingModels.reduce((sum, item) => sum + Number(item.unitsCount || 0), 0);
       if (Math.abs(modelUnitsTotal - body.technicalData.totalUnits) > 0.001) {
         return res.status(400).json({ error: 'La suma de unidades de los modelos debe coincidir con la cantidad total de unidades' });
